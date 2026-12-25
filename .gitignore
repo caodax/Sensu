@@ -21,3 +21,6 @@ Thumbs.db
 .crash_read.ps1
 .cred_read.ps1
 *.tmp
+
+# Kotlin 编译器诊断日志
+.kotlin/
