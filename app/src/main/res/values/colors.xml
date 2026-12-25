@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 浅色基准配色：全部通过 M3 颜色角色使用，不直接给 View 硬编码颜色 -->
+    <color name="m3_light_surface">#FFFFFBFE</color>
+    <color name="m3_light_surface_container_high">#FFE7E0EC</color>
+    <color name="m3_light_on_surface">#FF1D1B20</color>
+    <color name="m3_light_on_surface_variant">#FF49454F</color>
+    <color name="m3_light_outline">#FF79747E</color>
+    <color name="m3_light_outline_variant">#FFCAC4D0</color>
+    <color name="m3_light_primary">#FF6750A4</color>
+    <color name="m3_light_on_primary">#FFFFFFFF</color>
+    <color name="m3_light_primary_container">#FFEADDFF</color>
+    <color name="m3_light_on_primary_container">#FF21005D</color>
+    <color name="m3_light_tertiary">#FF6750A4</color>
+    <color name="m3_light_on_tertiary">#FFFFFFFF</color>
+    <color name="m3_light_tertiary_container">#FFEADDFF</color>
+    <color name="m3_light_on_tertiary_container">#FF21005D</color>
+
+    <!-- 深色基准配色：表盘类界面默认从近黑 surface 构建 -->
+    <color name="m3_dark_surface">#FF121316</color>
+    <color name="m3_dark_surface_container_high">#FF2B2D33</color>
+    <color name="m3_dark_on_surface">#FFE5E1E9</color>
+    <color name="m3_dark_on_surface_variant">#FFA8A3B0</color>
+    <color name="m3_dark_outline">#FF74707D</color>
+    <color name="m3_dark_outline_variant">#FF4A4752</color>
+    <color name="m3_dark_primary">#FFCAC4FF</color>
+    <color name="m3_dark_on_primary">#FF33006B</color>
+    <color name="m3_dark_primary_container">#FF4A3D8F</color>
+    <color name="m3_dark_on_primary_container">#FFE9DDFF</color>
+    <color name="m3_dark_tertiary">#FFD0BCFF</color>
+    <color name="m3_dark_on_tertiary">#FF381E72</color>
+    <color name="m3_dark_tertiary_container">#FF4F378B</color>
+    <color name="m3_dark_on_tertiary_container">#FFEADDFF</color>
+
+    <!-- 表盘着色四个预设色点（仅作为用户可选色板，同时用于覆盖主题角色） -->
+    <color name="dial_tint_violet_blue">#FF7C6BFF</color>
+    <color name="dial_tint_on_violet_blue">#FF1B0060</color>
+    <color name="dial_tint_container_violet_blue">#FFE4DDFF</color>
+    <color name="dial_tint_on_container_violet_blue">#FF2D007F</color>
+
+    <color name="dial_tint_teal">#FF4DB6AC</color>
+    <color name="dial_tint_on_teal">#FF003730</color>
+    <color name="dial_tint_container_teal">#FFB6F2E9</color>
+    <color name="dial_tint_on_container_teal">#FF00201B</color>
+
+    <color name="dial_tint_orange">#FFFF8A4C</color>
+    <color name="dial_tint_on_orange">#FF4A1C00</color>
+    <color name="dial_tint_container_orange">#FFFFDCC2</color>
+    <color name="dial_tint_on_container_orange">#FF5E2800</color>
+
+    <color name="dial_tint_graphite">#FF9A9DA4</color>
+    <color name="dial_tint_on_graphite">#FF1A1C20</color>
+    <color name="dial_tint_container_graphite">#FFD6D8DE</color>
+    <color name="dial_tint_on_container_graphite">#FF2F3238</color>
+
+    <!-- 启动器图标底色 -->
+    <color name="ic_launcher_background">#FF2B2D33</color>
+</resources>

@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sensu</string>
+    <string name="brand_name">Sensu</string>
+    <string name="brand_subtitle">感知细微</string>
+    <string name="about_brand">Sensu · 感知细微</string>
+    <string name="title_main">Sensu</string>
+
+    <!-- 主表盘与按钮 -->
+    <string name="dial_caption">GPS 定位 · 精度 ±0.5 m/s · 量程 %1$s</string>
+    <string name="dial_caption_short">GPS 定位 · 精度 ±0.5 m/s</string>
+    <string name="ui_not_supported">不支持</string>
+    <string name="setting_theme_color">主题色</string>
+    <string name="ui_crash_title">上次启动崩溃堆栈</string>
+    <string name="ui_crash_clear">清除记录并继续</string>
+    <string name="dial_waiting_gps">等待 GPS</string>
+    <string name="dial_no_permission">需定位权限</string>
+    <string name="dial_gps_unavailable">无 GPS 信号</string>
+    <string name="action_pause">暂停</string>
+    <string name="action_resume">继续</string>
+    <string name="action_unit">单位</string>
+    <string name="action_reset_altitude">归零</string>
+    <string name="action_settings">设置</string>
+    <string name="action_done">完成</string>
+    <string name="action_got_it">知道了</string>
+
+    <!-- 单位 -->
+    <string name="unit_kmh">km/h</string>
+    <string name="unit_ms">m/s</string>
+    <string name="unit_ms2">m/s²</string>
+    <string name="unit_kmh_s">km/h/s</string>
+    <string name="unit_celsius">°C</string>
+    <string name="unit_fahrenheit">°F</string>
+    <string name="unit_meter">m</string>
+    <string name="unit_feet">ft</string>
+    <string name="unit_lux">lx</string>
+    <string name="unit_cm">cm</string>
+    <string name="unit_degree">°</string>
+    <string name="range_kmh">0–180 km/h</string>
+    <string name="range_ms">0–50 m/s</string>
+
+    <!-- 复杂功能短名称（设置开关用）与标签 -->
+    <string name="name_speed">车速</string>
+    <string name="name_accel">加速度</string>
+    <string name="name_temp">温度</string>
+    <string name="name_altitude">海拔</string>
+    <string name="name_light">光照</string>
+    <string name="name_proximity">接近</string>
+    <string name="name_direction">方向</string>
+
+    <!-- 复杂功能标签与状态 -->
+    <string name="label_accel">加速度 · 由加速度估算，非真实车速</string>
+    <string name="label_temp">温度 · 手机附近温度，仅供参考</string>
+    <string name="label_altitude">海拔 · 受天气影响，误差可达数米</string>
+    <string name="label_altitude_zeroed">相对高度 · 已归零</string>
+    <string name="label_light">光照</string>
+    <string name="label_proximity">接近</string>
+    <string name="label_direction">方向 · 远离磁铁使用</string>
+    <string name="raw_accel">合 %1$s · 净 %2$s · 每秒速度变化约 %3$s km/h/s</string>
+    <string name="raw_temp">原始 %1$s</string>
+    <string name="raw_altitude">相对海平面估算 · 原始气压 %1$s hPa</string>
+    <string name="raw_light">原始 %1$s lx</string>
+    <string name="raw_proximity">原始 %1$s cm</string>
+    <string name="raw_direction">原始方位角 %1$s°</string>
+    <string name="status_unsupported">本机不支持</string>
+    <string name="status_no_temp_sensor">本机不支持环境温度</string>
+    <string name="status_no_pressure">本机不支持气压</string>
+    <string name="status_no_light">本机不支持光照</string>
+    <string name="status_no_proximity">本机不支持接近</string>
+    <string name="status_no_direction">本机不支持方向</string>
+    <string name="status_near">贴近</string>
+    <string name="status_far">远离</string>
+    <string name="hint_delta_speed">每秒速度变化约 %1$s km/h/s</string>
+    <string name="hint_zeroed">已归零</string>
+    <string name="toast_no_pressure_for_zero">当前没有气压读数，无法设置归零基准</string>
+    <string name="toast_altitude_zeroed">已把当前高度记为 0</string>
+    <string name="toast_altitude_cleared">已取消海拔归零</string>
+    <string name="toast_accuracy_low">部分传感器精度下降（%1$s），读数可能波动</string>
+    <string name="accuracy_high">高</string>
+    <string name="accuracy_medium">中</string>
+    <string name="accuracy_low">低</string>
+    <string name="accuracy_unreliable">不可靠</string>
+
+    <!-- 设置弹窗 -->
+    <string name="group_appearance">外观</string>
+    <string name="group_complications">复杂功能</string>
+    <string name="group_readout">读数</string>
+    <string name="group_about">关于</string>
+    <string name="setting_theme">主题模式</string>
+    <string name="setting_theme_system">跟随系统</string>
+    <string name="setting_theme_light">浅色</string>
+    <string name="setting_theme_dark">深色</string>
+    <string name="setting_dial_tint">表盘着色</string>
+    <string name="tint_violet_blue">紫蓝</string>
+    <string name="tint_teal">青绿</string>
+    <string name="tint_orange">暖橙</string>
+    <string name="tint_graphite">石墨灰</string>
+    <string name="setting_default_unit">默认单位</string>
+    <string name="setting_unit_metric">公制</string>
+    <string name="setting_unit_imperial">英制</string>
+    <string name="setting_refresh_rate">刷新速度</string>
+    <string name="setting_rate_eco">省电</string>
+    <string name="setting_rate_standard">标准</string>
+    <string name="setting_rate_fast">灵敏</string>
+    <string name="setting_clear_altitude_base">清除海拔归零基准</string>
+    <string name="setting_not_zeroed">未归零</string>
+    <string name="setting_zeroed">已归零</string>
+    <string name="setting_limitations">数据说明与已知限制</string>
+
+    <!-- 7 项单项详情：每行依次为「名称 / 人话解释 / 原始读数模板 / 公式或来源 / 精度与限制」，共 7 条 -->
+    <string-array name="metric_detail_texts">
+        <item>车速\n手机通过 GPS 卫星定位算出你此刻移动有多快，屏幕上的大数字就是它。没有定位权限或搜不到卫星时只显示等待状态，绝不拿加速度冒充车速。\n原始读数：%1$s\n数据来源：Location.speed（GPS 定位，单位 m/s），乘以 3.6 换算为 km/h。\n精度与限制：开阔室外环境约 ±0.5 m/s；室内、高楼间、隧道或静止时漂移较明显，部分机型静止时会固定显示 0。</item>
+        <item>加速度\n表示手机此刻速度变化的快慢，扣掉重力后的净加速度越大，说明晃动或加减速越明显。它只是估算，不是真实车速。\n原始读数：%1$s\n换算公式：合加速度 = √(x²+y²+z²)；净加速度 = |合加速度 − 9.80665 m/s²|；每秒速度变化约 = 净加速度 × 3.6 km/h/s。\n精度与限制：手持抖动、走路摆臂都会造成很大读数，无法直接积分得到可靠车速；传感器精度会随机型变化。</item>
+        <item>温度\n读取手机机身附近环境温度传感器给出的摄氏度，只反映手机周围，不等于室内外真实气温。\n原始读数：%1$s\n数据来源：TYPE_AMBIENT_TEMPERATURE（非电池温度，也未使用已废弃的 TYPE_TEMPERATURE）；英制显示按 °F = °C × 9/5 + 32 换算。\n精度与限制：多数手机没有该硬件，会显示「本机不支持环境温度」；即使有，也会受主板发热、握持与阳光直射影响，误差常达数摄氏度。</item>
+        <item>海拔\n利用大气压随高度升高而降低的规律，估算你相对海平面的高度；归零后显示相对当前位置的升降。\n原始读数：%1$s\n换算公式：h = 44330 × (1 − (p / 1013.25)^(1/5.255))，对应 SensorManager.getAltitude(1013.25f, p)；归零后显示「当前高度 − 归零基准」。\n精度与限制：受天气、气压变化影响，误差可达数米甚至更多；1 米高度约对应 0.12 hPa，气压微小波动就会反映到读数上。</item>
+        <item>光照\n表示手机正面光传感器感受到的照度，lux（勒克斯）越亮数值越大。\n原始读数：%1$s\n数据来源：TYPE_LIGHT，直接使用传感器给出的 lx 数值，不随公制/英制切换改变。\n精度与限制：数值受遮挡、贴脸、保护膜与传感器安装位置影响；不同机型标定差异较大，只适合比较明暗变化，不是专业照度计。</item>
+        <item>接近\n判断前方是否有物体贴近手机屏幕，通常打电话时用来自动熄屏；这里把贴近与远离直接显示出来。\n原始读数：%1$s\n数据来源：TYPE_PROXIMITY，单位 cm；当读数小于传感器最大量程时判为「贴近」，否则判为「远离」。\n精度与限制：多数机型只给出 0 cm 与量程值两档，并非精确测距；部分全面屏手机没有独立接近传感器，会显示「本机不支持」。</item>
+        <item>方向\n用磁力计与加速度计共同算出手机顶端朝向的方位角，并显示汉字方向与「北偏东 xx°」这类角度描述。\n原始读数：%1$s\n换算公式：SensorManager.getRotationMatrix + getOrientation 得到 azimuth（0–360°，0° 为北）；按八个方位分段显示汉字，并给出对应象限的偏角。\n精度与限制：强磁铁、音箱、金属外壳、车内金属都会严重干扰磁力计，需画「8」字校准；竖直握持或平放时角度也可能抖动。</item>
+    </string-array>
+
+    <!-- 数据说明与已知限制弹窗（只读） -->
+    <string-array name="limitation_items">
+        <item>加速度不能直接得到车速：加速度积分会迅速累积误差，本应用只用 GPS 的 Location.speed 显示车速，绝不拿加速度冒充。</item>
+        <item>手机温度不等于室温：环境温度传感器测的是机身附近温度，受主板发热、握持与日晒影响；多数手机没有该硬件，会显示「本机不支持环境温度」。</item>
+        <item>气压海拔受天气影响：以标准海平面气压 1013.25 hPa 估算，天气变化会带来数米甚至更大的误差；归零基准保存后重启仍有效，天气变了需要重新归零。</item>
+        <item>部分机型缺少某些传感器：温度、气压、接近、磁力计等都可能缺失，缺失项显示「本机不支持」而不是崩溃或留白。</item>
+        <item>后台不采集：暂停或屏幕关闭、切到后台时立即注销传感器与定位监听，不耗电、不记录任何数据。</item>
+        <item>动态取色需 Android 12 及以上：低版本自动回退到内置深色基准配色；设置中的「表盘着色」随时可手动改变表盘主色。</item>
+        <item>GPS 需要可见天空：室内、隧道、高楼密集区可能长时间「等待 GPS」或出现速度漂移；拒绝定位权限时车速显示「需定位权限」，其余读数照常工作。</item>
+        <item>刷新速度影响耗电：省电约 2 次/秒、标准约 5–10 次/秒、灵敏约 10–15 次/秒；更高频率会更耗电，但显示更跟手。</item>
+    </string-array>
+</resources>

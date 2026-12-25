@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sensu</string>
+    <string name="brand_name">Sensu</string>
+    <string name="brand_subtitle">感知细微</string>
+    <string name="about_brand">Sensu · 感知细微</string>
+    <string name="title_main">Sensu</string>
+
+    <string name="dial_caption">GPS location · Accuracy ±0.5 m/s · Range %1$s</string>
+    <string name="dial_caption_short">GPS location · Accuracy ±0.5 m/s</string>
+    <string name="ui_not_supported">Not supported</string>
+    <string name="setting_theme_color">Theme color</string>
+    <string name="ui_crash_title">Last crash log</string>
+    <string name="ui_crash_clear">Clear log &amp; continue</string>
+
+    <string name="dial_waiting_gps">Waiting for GPS</string>
+    <string name="dial_no_permission">Location permission needed</string>
+    <string name="dial_gps_unavailable">No GPS signal</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_resume">Resume</string>
+    <string name="action_unit">Unit</string>
+    <string name="action_reset_altitude">Zero</string>
+    <string name="action_settings">Settings</string>
+    <string name="action_done">Done</string>
+    <string name="action_got_it">Got it</string>
+
+    <string name="unit_kmh">km/h</string>
+    <string name="unit_ms">m/s</string>
+    <string name="unit_ms2">m/s²</string>
+    <string name="unit_kmh_s">km/h/s</string>
+    <string name="unit_celsius">°C</string>
+    <string name="unit_fahrenheit">°F</string>
+    <string name="unit_meter">m</string>
+    <string name="unit_feet">ft</string>
+    <string name="unit_lux">lx</string>
+    <string name="unit_cm">cm</string>
+    <string name="unit_degree">°</string>
+    <string name="range_kmh">0–180 km/h</string>
+    <string name="range_ms">0–50 m/s</string>
+
+    <string name="name_speed">Speed</string>
+    <string name="name_accel">Acceleration</string>
+    <string name="name_temp">Temperature</string>
+    <string name="name_altitude">Altitude</string>
+    <string name="name_light">Light</string>
+    <string name="name_proximity">Proximity</string>
+    <string name="name_direction">Direction</string>
+
+    <string name="label_accel">Acceleration · estimated, not real speed</string>
+    <string name="label_temp">Temperature · phone vicinity only</string>
+    <string name="label_altitude">Altitude · weather affected</string>
+    <string name="label_altitude_zeroed">Relative height · zeroed</string>
+    <string name="label_light">Light</string>
+    <string name="label_proximity">Proximity</string>
+    <string name="label_direction">Direction · keep away from magnets</string>
+    <string name="raw_accel">Total %1$s · Net %2$s · Speed change ≈ %3$s km/h/s</string>
+    <string name="raw_temp">Raw %1$s</string>
+    <string name="raw_altitude">Estimated from sea level · Raw pressure %1$s hPa</string>
+    <string name="raw_light">Raw %1$s lx</string>
+    <string name="raw_proximity">Raw %1$s cm</string>
+    <string name="raw_direction">Raw azimuth %1$s°</string>
+    <string name="status_unsupported">Not supported</string>
+    <string name="status_no_temp_sensor">Ambient temperature sensor not available</string>
+    <string name="status_no_pressure">Barometer not available</string>
+    <string name="status_no_light">Light sensor not available</string>
+    <string name="status_no_proximity">Proximity sensor not available</string>
+    <string name="status_no_direction">Compass not available</string>
+    <string name="status_near">Near</string>
+    <string name="status_far">Far</string>
+    <string name="hint_delta_speed">Speed change ≈ %1$s km/h/s</string>
+    <string name="hint_zeroed">Zeroed</string>
+    <string name="toast_no_pressure_for_zero">No pressure reading available to set zero baseline</string>
+    <string name="toast_altitude_zeroed">Current height saved as zero</string>
+    <string name="toast_altitude_cleared">Altitude zero baseline cleared</string>
+    <string name="toast_accuracy_low">Some sensor accuracy dropped (%1$s); readings may fluctuate</string>
+    <string name="accuracy_high">High</string>
+    <string name="accuracy_medium">Medium</string>
+    <string name="accuracy_low">Low</string>
+    <string name="accuracy_unreliable">Unreliable</string>
+
+    <string name="group_appearance">Appearance</string>
+    <string name="group_complications">Complications</string>
+    <string name="group_readout">Readout</string>
+    <string name="group_about">About</string>
+    <string name="setting_theme">Theme mode</string>
+    <string name="setting_theme_system">System</string>
+    <string name="setting_theme_light">Light</string>
+    <string name="setting_theme_dark">Dark</string>
+    <string name="setting_dial_tint">Dial tint</string>
+    <string name="tint_violet_blue">Violet blue</string>
+    <string name="tint_teal">Teal</string>
+    <string name="tint_orange">Warm orange</string>
+    <string name="tint_graphite">Graphite</string>
+    <string name="setting_default_unit">Default units</string>
+    <string name="setting_unit_metric">Metric</string>
+    <string name="setting_unit_imperial">Imperial</string>
+    <string name="setting_refresh_rate">Refresh rate</string>
+    <string name="setting_rate_eco">Eco</string>
+    <string name="setting_rate_standard">Standard</string>
+    <string name="setting_rate_fast">Fast</string>
+    <string name="setting_clear_altitude_base">Clear altitude zero baseline</string>
+    <string name="setting_not_zeroed">Not zeroed</string>
+    <string name="setting_zeroed">Zeroed</string>
+    <string name="setting_limitations">Data notes &amp; known limitations</string>
+
+    <string-array name="metric_detail_texts">
+        <item>Speed\nYour phone uses GPS satellites to calculate how fast you are moving; the big number on screen is that value. Without location permission or a satellite fix it only shows a waiting message, and acceleration is never used to fake speed.\nRaw reading: %1$s\nSource: Location.speed (GPS, in m/s), multiplied by 3.6 for km/h.\nAccuracy &amp; limits: about ±0.5 m/s outdoors with a clear sky; indoors, between tall buildings, in tunnels or while stationary it may drift, and some devices lock to 0 when still.</item>
+        <item>Acceleration\nHow quickly the phone\'s velocity is changing. Net acceleration after removing gravity is larger when shaking or braking/accelerating. It is only an estimate, not real speed.\nRaw reading: %1$s\nFormula: magnitude = √(x²+y²+z²); net = |magnitude − 9.80665 m/s²|; speed change ≈ net × 3.6 km/h/s.\nAccuracy &amp; limits: hand shake and arm swing create large readings; integrating acceleration cannot produce reliable speed; sensor accuracy varies by device.</item>
+        <item>Temperature\nReads the ambient temperature sensor near the phone body in Celsius. It reflects the phone\'s surroundings, not outdoor or room air temperature.\nRaw reading: %1$s\nSource: TYPE_AMBIENT_TEMPERATURE (not battery temperature, and not the deprecated TYPE_TEMPERATURE); Fahrenheit = °C × 9/5 + 32.\nAccuracy &amp; limits: most phones lack this hardware and show \"Ambient temperature sensor not available\"; even when present, motherboard heat, grip and sunlight can cause errors of several degrees.</item>
+        <item>Altitude\nUses the fact that air pressure drops with height to estimate altitude above sea level; after zeroing it shows relative elevation change.\nRaw reading: %1$s\nFormula: h = 44330 × (1 − (p / 1013.25)^(1/5.255)), same as SensorManager.getAltitude(1013.25f, p); after zeroing it displays current height − baseline.\nAccuracy &amp; limits: weather changes affect pressure, causing errors of several meters or more; 1 m of height corresponds to only about 0.12 hPa.</item>
+        <item>Light\nIlluminance measured by the front light sensor, in lux (lx); higher means brighter.\nRaw reading: %1$s\nSource: TYPE_LIGHT, used directly in lx; unaffected by metric/imperial switching.\nAccuracy &amp; limits: affected by occlusion, coverage, screen protectors and sensor placement; calibration varies widely, so it is only useful for relative brightness comparisons.</item>
+        <item>Proximity\nTells whether an object is close to the screen, typically used to turn the screen off during calls; shown here as Near / Far.\nRaw reading: %1$s\nSource: TYPE_PROXIMITY in cm; Near when the value is below the sensor\'s maximum range, otherwise Far.\nAccuracy &amp; limits: most phones report only 0 cm or the maximum range, not precise distance; some full-screen phones lack a dedicated sensor and show \"Not supported\".</item>
+        <item>Direction\nCombines the magnetometer and accelerometer to compute compass azimuth and show a cardinal direction plus a bearing angle.\nRaw reading: %1$s\nFormula: SensorManager.getRotationMatrix + getOrientation gives azimuth (0–360°, 0° = north); eight cardinal sectors plus quadrant bearing.\nAccuracy &amp; limits: magnets, speakers, metal cases and car bodies severely disturb the magnetometer; figure-eight calibration is recommended, and readings may jitter when held vertically or flat.</item>
+    </string-array>
+
+    <string-array name="limitation_items">
+        <item>Acceleration cannot yield real speed: integration accumulates error quickly, so speed comes only from GPS Location.speed.</item>
+        <item>Phone temperature is not room temperature: the ambient sensor measures near the phone body and is affected by heat, grip and sunlight; many phones lack it.</item>
+        <item>Barometric altitude is weather-sensitive: calculated against standard sea-level pressure 1013.25 hPa, with errors of several meters or more; re-zero after weather changes.</item>
+        <item>Some devices lack certain sensors: temperature, pressure, proximity or magnetometer may be missing and are shown as \"Not supported\" instead of crashing.</item>
+        <item>No background collection: sensors and GPS are unregistered when paused, when the screen turns off or when the app leaves the foreground; no data is stored or exported.</item>
+        <item>Dynamic color requires Android 12+: devices below API 31 fall back to static light/dark palettes; theme color presets are always available.</item>
+        <item>GPS needs a clear view of the sky: indoors, in tunnels or among tall buildings it may show \"Waiting for GPS\" or drift; denying permission shows \"Location permission needed\".</item>
+        <item>Refresh rate affects battery: Eco ≈ 2/s, Standard ≈ 5–10/s, Fast ≈ 10–15/s; higher rates use more power but feel more responsive.</item>
+    </string-array>
+</resources>
