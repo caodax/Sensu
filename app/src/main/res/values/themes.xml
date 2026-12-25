@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 纯静态主题：无窗口转场动画、无阴影；界面由 Jetpack Compose 静态绘制 -->
+    <style name="Theme.SensorReadout" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF121316</item>
+        <item name="android:statusBarColor">#FF121316</item>
+        <item name="android:navigationBarColor">#FF121316</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>
