@@ -12,6 +12,19 @@
     <string name="setting_theme_color">Theme color</string>
     <string name="ui_crash_title">Last crash log</string>
     <string name="ui_crash_clear">Clear log &amp; continue</string>
+    <string name="tab_graph">Live graph</string>
+    <string name="graph_hint_empty">No data yet — waiting for sensors…</string>
+    <string name="graph_window">Time window 60 s</string>
+    <string name="graph_samples">samples</string>
+    <string name="graph_stats">Stats · current / min / max / average / σ</string>
+    <string name="graph_reset_stats">Reset stats</string>
+    <string name="graph_record_start">Start recording</string>
+    <string name="graph_record_stop">Stop recording</string>
+    <string name="graph_export_csv">Export CSV</string>
+    <string name="graph_elapsed">Elapsed</string>
+    <string name="graph_exported">CSV exported</string>
+    <string name="graph_no_record">No recorded data yet</string>
+    <string name="graph_axis_xyz">Acceleration X/Y/Z</string>
 
     <string name="dial_waiting_gps">Waiting for GPS</string>
     <string name="dial_no_permission">Location permission needed</string>
@@ -123,4 +136,27 @@
         <item>GPS needs a clear view of the sky: indoors, in tunnels or among tall buildings it may show \"Waiting for GPS\" or drift; denying permission shows \"Location permission needed\".</item>
         <item>Refresh rate affects battery: Eco ≈ 2/s, Standard ≈ 5–10/s, Fast ≈ 10–15/s; higher rates use more power but feel more responsive.</item>
     </string-array>
+    <string name="tab_values">Live values</string>
+    <string name="graph_axis_mag">Magnetometer X/Y/Z</string>
+    <string name="graph_channel_mag">Magnetometer</string>
+    <string name="graph_channel_pressure">Pressure</string>
+    <string name="graph_channel_gps">GPS raw</string>
+    <string name="graph_channels">Channels</string>
+    <string name="graph_window_label">Window</string>
+    <string name="graph_live">Live</string>
+    <string name="graph_frozen">Frozen</string>
+    <string name="graph_mark">Mark</string>
+    <string name="graph_reset_all">Reset experiment</string>
+    <string name="graph_clear_records">Clear records</string>
+    <string name="graph_pan_hint">Pause and drag horizontally to pan history</string>
+    <string name="graph_stat_current">Now</string>
+    <string name="graph_stat_min">Min</string>
+    <string name="graph_stat_max">Max</string>
+    <string name="graph_stat_avg">Avg</string>
+    <string name="graph_stat_std">Std dev</string>
+    <string name="graph_stat_integral">Integral</string>
+    <string name="graph_stat_slope">Slope</string>
+    <string name="graph_stat_count">Samples</string>
+    <string name="graph_recorded">%1$d points recorded</string>
+    <string name="graph_units_s">s</string>
 </resources>

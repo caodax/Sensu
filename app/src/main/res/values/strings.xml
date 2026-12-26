@@ -13,6 +13,19 @@
     <string name="setting_theme_color">主题色</string>
     <string name="ui_crash_title">上次启动崩溃堆栈</string>
     <string name="ui_crash_clear">清除记录并继续</string>
+    <string name="tab_graph">实时曲线</string>
+    <string name="graph_hint_empty">暂无数据，等待传感器…</string>
+    <string name="graph_window">时间窗口 60 s</string>
+    <string name="graph_samples">个采样点</string>
+    <string name="graph_stats">统计 · 当前 / 最小 / 最大 / 平均 / 标准差</string>
+    <string name="graph_reset_stats">重置统计</string>
+    <string name="graph_record_start">开始记录</string>
+    <string name="graph_record_stop">停止记录</string>
+    <string name="graph_export_csv">导出 CSV</string>
+    <string name="graph_elapsed">已运行</string>
+    <string name="graph_exported">已导出 CSV 文件</string>
+    <string name="graph_no_record">还没有记录的数据</string>
+    <string name="graph_axis_xyz">加速度 X/Y/Z</string>
     <string name="dial_waiting_gps">等待 GPS</string>
     <string name="dial_no_permission">需定位权限</string>
     <string name="dial_gps_unavailable">无 GPS 信号</string>
@@ -129,4 +142,27 @@
         <item>GPS 需要可见天空：室内、隧道、高楼密集区可能长时间「等待 GPS」或出现速度漂移；拒绝定位权限时车速显示「需定位权限」，其余读数照常工作。</item>
         <item>刷新速度影响耗电：省电约 2 次/秒、标准约 5–10 次/秒、灵敏约 10–15 次/秒；更高频率会更耗电，但显示更跟手。</item>
     </string-array>
+    <string name="tab_values">实时数值</string>
+    <string name="graph_axis_mag">磁力计 X/Y/Z</string>
+    <string name="graph_channel_mag">磁力计</string>
+    <string name="graph_channel_pressure">气压</string>
+    <string name="graph_channel_gps">GPS 原始</string>
+    <string name="graph_channels">通道</string>
+    <string name="graph_window_label">窗口</string>
+    <string name="graph_live">实时</string>
+    <string name="graph_frozen">已暂停</string>
+    <string name="graph_mark">打标记</string>
+    <string name="graph_reset_all">重置实验</string>
+    <string name="graph_clear_records">清空记录</string>
+    <string name="graph_pan_hint">暂停时左右拖动可查看历史</string>
+    <string name="graph_stat_current">当前</string>
+    <string name="graph_stat_min">最小</string>
+    <string name="graph_stat_max">最大</string>
+    <string name="graph_stat_avg">平均</string>
+    <string name="graph_stat_std">标准差</string>
+    <string name="graph_stat_integral">积分</string>
+    <string name="graph_stat_slope">斜率</string>
+    <string name="graph_stat_count">采样</string>
+    <string name="graph_recorded">已记录 %1$d 点</string>
+    <string name="graph_units_s">s</string>
 </resources>

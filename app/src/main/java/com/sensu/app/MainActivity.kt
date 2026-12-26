@@ -20,6 +20,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +54,8 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.ui.graphics.toArgb
@@ -77,6 +81,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Path
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.max
+import kotlin.math.min
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -143,7 +152,8 @@ data class StaticReadout(
     val speedCaption: String = "GPS 定位 · 精度 ±0.5 m/s · 量程 0–180 km/h",
     val speedProgress: Float = 0f,
     val complications: List<StaticMetric> = emptyList(),
-    val compassAzimuth: Float = 0f
+    val compassAzimuth: Float = 0f,
+    val rawChannels: Map<String, Float> = emptyMap()
 )
 
 /**
@@ -205,6 +215,14 @@ class MainActivity : ComponentActivity() {
     private var azimuthDeg: Float? = null
     private var speedMs: Float? = null
 
+    // phyphox 式原始分量通道
+    private var accelX: Float? = null
+    private var accelY: Float? = null
+    private var accelZ: Float? = null
+    private var magX: Float? = null
+    private var magY: Float? = null
+    private var magZ: Float? = null
+
     private var isPaused by mutableStateOf(false)
     private var permissionGranted by mutableStateOf(false)
     private var permissionRequested = false
@@ -225,6 +243,22 @@ class MainActivity : ComponentActivity() {
         refreshReadout()
     }
 
+    private var pendingCsv = ""
+
+    private val exportCsvLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        try {
+            contentResolver.openOutputStream(uri)?.use { out ->
+                out.write(pendingCsv.toByteArray(Charsets.UTF_8))
+            }
+            Toast.makeText(this, R.string.graph_exported, Toast.LENGTH_SHORT).show()
+        } catch (_: Throwable) {
+            Toast.makeText(this, "导出失败 / Export failed", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private val sensorListener = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
             if (isPaused) return
@@ -241,6 +275,7 @@ class MainActivity : ComponentActivity() {
                     ).toFloat()
                     accelMagnitude = mag
                     accelNet = abs(mag - 9.80665f)
+                    accelX = accelValues[0]; accelY = accelValues[1]; accelZ = accelValues[2]
                 }
                 Sensor.TYPE_AMBIENT_TEMPERATURE -> ambientTempC = v.firstOrNull()
                 Sensor.TYPE_PRESSURE -> {
@@ -254,6 +289,7 @@ class MainActivity : ComponentActivity() {
                     if (v.size < 3) return
                     System.arraycopy(v, 0, magValues, 0, 3)
                     hasMagSample = true
+                    magX = magValues[0]; magY = magValues[1]; magZ = magValues[2]
                 }
             }
             // 仅做事件节流省电；UI 状态直接替换、无补间动画
@@ -329,7 +365,11 @@ class MainActivity : ComponentActivity() {
                         themeHolder = themeHolder,
                         onTogglePause = { togglePause() },
                         onToggleUnit = { toggleUnit() },
-                        onToggleZero = { toggleAltitudeZero() }
+                        onToggleZero = { toggleAltitudeZero() },
+                        onExportCsv = { csv ->
+                            pendingCsv = csv
+                            exportCsvLauncher.launch("sensu-records.csv")
+                        }
                     )
                 }
             }
@@ -535,7 +575,17 @@ class MainActivity : ComponentActivity() {
             speedCaption = speedCaption,
             speedProgress = (speedNumber / if (metric) 180f else 50f).coerceIn(0f, 1f),
             complications = listOf(accel, temp, altitude, light, proximity, direction),
-            compassAzimuth = az ?: 0f
+            compassAzimuth = az ?: 0f,
+            rawChannels = buildMap {
+                accelX?.let { put("accel_x", it) }
+                accelY?.let { put("accel_y", it) }
+                accelZ?.let { put("accel_z", it) }
+                magX?.let { put("mag_x", it) }
+                magY?.let { put("mag_y", it) }
+                magZ?.let { put("mag_z", it) }
+                pressureHpa?.let { put("pressure_hpa", it) }
+                speedMs?.let { put("gps_ms", it) }
+            }
         )
     }
 
@@ -834,7 +884,8 @@ private fun SensorReadoutStaticScreen(
     themeHolder: ThemeStateHolder,
     onTogglePause: () -> Unit,
     onToggleUnit: () -> Unit,
-    onToggleZero: () -> Unit
+    onToggleZero: () -> Unit,
+    onExportCsv: (String) -> Unit
 ) {
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
@@ -893,6 +944,40 @@ private fun SensorReadoutStaticScreen(
         if (visibleFlags.getOrElse(idx) { true }) item else null
     }
 
+    // phyphox 功能：多通道实时数据缓冲、统计、记录、标记与实验计时
+    var viewMode by remember { mutableIntStateOf(0) } // 0=实时数值 1=实时曲线
+    var graphChannel by remember { mutableStateOf("speed") }
+    val graphExtraChannels = remember { mutableStateListOf<String>() }
+    var graphWindowMs by remember { mutableLongStateOf(60_000L) }
+    var graphPanMs by remember { mutableLongStateOf(0L) }
+    val history = remember { mutableStateListOf<GraphPoint>() }
+    val records = remember { mutableStateListOf<GraphPoint>() }
+    val marks = remember { mutableStateListOf<Long>() }
+    var recording by remember { mutableStateOf(false) }
+    var sessionStartMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var accumulatedMs by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(isPaused) {
+        val now = System.currentTimeMillis()
+        if (isPaused) {
+            accumulatedMs += max(0L, now - sessionStartMs)
+        } else {
+            sessionStartMs = now
+            graphPanMs = 0L
+        }
+    }
+    // 仅由读数快照变化驱动采样，无 delay、无循环刷新；暂停读数不变时曲线自然冻结
+    LaunchedEffect(shownReadout) {
+        val now = System.currentTimeMillis()
+        val pts = extractGraphPoints(now, shownReadout)
+        history.addAll(pts)
+        if (recording) {
+            records.addAll(pts)
+            marks.forEach { m -> records.add(GraphPoint(m, "mark", 0f)) }
+        }
+        history.removeAll { it.t < now - 240_000L }
+    }
+    val elapsedMs = accumulatedMs + if (isPaused) 0L else max(0L, System.currentTimeMillis() - sessionStartMs)
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -928,9 +1013,52 @@ private fun SensorReadoutStaticScreen(
             }
         }
 
+        // phyphox 式双标签：实时数值 / 实时曲线（带文字，一眼可见）
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf(R.string.tab_values, R.string.tab_graph).forEachIndexed { idx, labelRes ->
+                val active = viewMode == idx
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .clickable(interactionSource = null, indication = null) { viewMode = idx },
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxHeight(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        StaticText(
+                            stringResource(labelRes),
+                            if (active) scheme.primary else scheme.onSurfaceVariant,
+                            14.sp,
+                            FontWeight.Medium,
+                            maxLines = 1
+                        )
+                    }
+                    if (active) {
+                        Box(
+                            modifier = Modifier
+                                .width(36.dp)
+                                .height(3.dp)
+                                .clip(CircleShape)
+                                .background(scheme.primary)
+                        )
+                    }
+                }
+            }
+        }
+
         Spacer(Modifier.height(8.dp))
 
-        // 主表盘：参照截图——纤细底环 + 亮蓝紫进度弧、极淡内圆盘、巨大窄体数字
+        if (viewMode == 0) {
+        // 主表盘：纤细底环 + 亮蓝紫进度弧、极淡内圆盘、巨大窄体数字
         Box(
             modifier = Modifier
                 .size(248.dp)
@@ -1005,6 +1133,45 @@ private fun SensorReadoutStaticScreen(
                 }
             }
             Spacer(Modifier.height(if (rowIndex < 2) 20.dp else 0.dp))
+        }
+
+        } else {
+            GraphScreen(
+                history = history,
+                records = records,
+                marks = marks,
+                recording = recording,
+                isPaused = isPaused,
+                elapsedMs = elapsedMs,
+                selectedChannel = graphChannel,
+                extraChannels = graphExtraChannels,
+                windowMs = graphWindowMs,
+                panMs = graphPanMs,
+                onSelectChannel = { key ->
+                    graphChannel = key
+                    if (key == "accel_xyz" || key == "mag_xyz") graphExtraChannels.clear()
+                },
+                onToggleChannel = { key ->
+                    graphChannel = key
+                    if (key in graphExtraChannels) graphExtraChannels.remove(key)
+                    else graphExtraChannels.add(key)
+                },
+                onWindowMs = { graphWindowMs = it; graphPanMs = 0L },
+                onPanMs = { graphPanMs = it },
+                onResetStats = { history.clear() },
+                onResetExperiment = {
+                    history.clear()
+                    records.clear()
+                    marks.clear()
+                    accumulatedMs = 0L
+                    sessionStartMs = System.currentTimeMillis()
+                    graphPanMs = 0L
+                },
+                onToggleRecord = { recording = !recording },
+                onAddMark = { marks.add(System.currentTimeMillis()) },
+                onClearRecords = { records.clear(); marks.clear() },
+                onExportCsv = onExportCsv
+            )
         }
 
         Spacer(Modifier.height(32.dp))
@@ -1528,6 +1695,402 @@ private fun DetailSheet(
     }
 }
 
+/** phyphox 式采样点：t 为毫秒时间戳，metric 为通道键，v 为数值 */
+private data class GraphPoint(val t: Long, val metric: String, val v: Float)
+
+private const val GRAPH_HISTORY_MS = 240_000L
+
+/** 全部可用通道：7 个换算读数 + 加速度/磁力计三轴 + 原始气压与 GPS 速度 */
+private val GRAPH_CHANNELS = listOf(
+    "speed" to R.string.name_speed,
+    "accel" to R.string.name_accel,
+    "accel_xyz" to R.string.graph_axis_xyz,
+    "accel_x" to R.string.name_accel,
+    "accel_y" to R.string.name_accel,
+    "accel_z" to R.string.name_accel,
+    "mag_xyz" to R.string.graph_axis_mag,
+    "mag_x" to R.string.graph_channel_mag,
+    "mag_y" to R.string.graph_channel_mag,
+    "mag_z" to R.string.graph_channel_mag,
+    "temp" to R.string.name_temp,
+    "altitude" to R.string.name_altitude,
+    "light" to R.string.name_light,
+    "proximity" to R.string.name_proximity,
+    "direction" to R.string.name_direction,
+    "pressure_hpa" to R.string.graph_channel_pressure,
+    "gps_ms" to R.string.graph_channel_gps
+)
+
+@Composable
+private fun graphChannelLabel(key: String): String {
+    val baseRes = when (key) {
+        "speed" -> R.string.name_speed
+        "accel", "accel_x", "accel_y", "accel_z", "accel_xyz" -> R.string.name_accel
+        "mag_x", "mag_y", "mag_z", "mag_xyz" -> R.string.graph_channel_mag
+        "temp" -> R.string.name_temp
+        "altitude" -> R.string.name_altitude
+        "light" -> R.string.name_light
+        "proximity" -> R.string.name_proximity
+        "direction" -> R.string.name_direction
+        "pressure_hpa" -> R.string.graph_channel_pressure
+        "gps_ms" -> R.string.graph_channel_gps
+        else -> R.string.graph_channels
+    }
+    val axis = when {
+        key.endsWith("_x") -> " X"
+        key.endsWith("_y") -> " Y"
+        key.endsWith("_z") -> " Z"
+        else -> ""
+    }
+    return stringResource(baseRes) + axis
+}
+
+private val FIRST_NUMBER = Regex("[+-]?\\d+(\\.\\d+)?")
+
+/** 从当前读数快照解析所有可用通道的数值；方向取真实方位角而非偏角 */
+private fun extractGraphPoints(nowMs: Long, r: StaticReadout): List<GraphPoint> {
+    val out = mutableListOf<GraphPoint>()
+    fun add(metric: String, text: String?) {
+        if (text == null) return
+        val m = FIRST_NUMBER.find(text) ?: return
+        m.value.toFloatOrNull()?.let { out.add(GraphPoint(nowMs, metric, it)) }
+    }
+    add("speed", r.speed.value)
+    r.complications.getOrNull(0)?.let { add("accel", it.value) }
+    r.complications.getOrNull(1)?.let { add("temp", it.value) }
+    r.complications.getOrNull(2)?.let { add("altitude", it.value) }
+    r.complications.getOrNull(3)?.let { add("light", it.value) }
+    r.complications.getOrNull(4)?.let { add("proximity", it.raw) }
+    r.complications.getOrNull(5)?.let { item ->
+        val m = Regex("(?:方位角|azimuth)\\s*([+-]?\\d+(?:\\.\\d+)?)", RegexOption.IGNORE_CASE)
+            .find(item.raw)
+        val az = m?.groupValues?.get(1)?.toFloatOrNull()
+        if (az != null) out.add(GraphPoint(nowMs, "direction", az))
+        else add("direction", item.unit)
+    }
+    r.rawChannels.forEach { (k, v) -> out.add(GraphPoint(nowMs, k, v)) }
+    return out
+}
+
+/** 单通道完整统计：当前 / 最小 / 最大 / 平均 / 标准差 / 积分 / 斜率 / 采样数 */
+private data class ChannelStats(
+    val count: Int,
+    val current: Float?,
+    val min: Float?,
+    val max: Float?,
+    val avg: Float?,
+    val std: Float?,
+    val integral: Float?,
+    val slope: Float?
+)
+
+private fun computeChannelStats(pts: List<GraphPoint>): ChannelStats {
+    if (pts.isEmpty()) return ChannelStats(0, null, null, null, null, null, null, null)
+    var minV = Float.MAX_VALUE
+    var maxV = -Float.MAX_VALUE
+    var sum = 0.0
+    for (p in pts) {
+        if (p.v < minV) minV = p.v
+        if (p.v > maxV) maxV = p.v
+        sum += p.v
+    }
+    val n = pts.size
+    val avg = sum / n
+    var sq = 0.0
+    for (p in pts) sq += (p.v - avg) * (p.v - avg)
+    val std = sqrt(sq / n).toFloat()
+    var integral = 0.0
+    for (i in 1 until n) {
+        val dt = (pts[i].t - pts[i - 1].t) / 1000.0
+        integral += (pts[i].v.toDouble() + pts[i - 1].v) * 0.5 * dt
+    }
+    // 一元线性回归斜率（单位/秒）
+    var slope: Float? = null
+    if (n >= 2) {
+        val t0 = pts[0].t
+        var st = 0.0; var sy = 0.0; var stt = 0.0; var sty = 0.0
+        for (p in pts) {
+            val t = (p.t - t0) / 1000.0
+            st += t; sy += p.v; stt += t * t; sty += t * p.v
+        }
+        val denom = n * stt - st * st
+        if (kotlin.math.abs(denom) > 1e-9) slope = ((n * sty - st * sy) / denom).toFloat()
+    }
+    return ChannelStats(n, pts.last().v, minV, maxV, avg.toFloat(), std, integral.toFloat(), slope)
+}
+
+/** phyphox 式实验页：通道选择与叠加 / 实时曲线 / 完整统计 / 计时 / 记录与 CSV 导出 */
+@Composable
+private fun GraphScreen(
+    history: List<GraphPoint>,
+    records: List<GraphPoint>,
+    marks: List<Long>,
+    recording: Boolean,
+    isPaused: Boolean,
+    elapsedMs: Long,
+    selectedChannel: String,
+    extraChannels: List<String>,
+    windowMs: Long,
+    panMs: Long,
+    onSelectChannel: (String) -> Unit,
+    onToggleChannel: (String) -> Unit,
+    onWindowMs: (Long) -> Unit,
+    onPanMs: (Long) -> Unit,
+    onResetStats: () -> Unit,
+    onResetExperiment: () -> Unit,
+    onToggleRecord: () -> Unit,
+    onAddMark: () -> Unit,
+    onClearRecords: () -> Unit,
+    onExportCsv: (String) -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val sec = elapsedMs / 1000L
+    val elapsedText = "%02d:%02d".format(sec / 60L, sec % 60L)
+    val noRecordText = stringResource(R.string.graph_no_record)
+
+    // 决定当前绘制的通道：组合轴模式优先，否则为已勾选的多通道
+    val activeChannels = when {
+        selectedChannel == "accel_xyz" -> listOf("accel_x", "accel_y", "accel_z")
+        selectedChannel == "mag_xyz" -> listOf("mag_x", "mag_y", "mag_z")
+        extraChannels.isNotEmpty() -> extraChannels.toList()
+        else -> listOf(selectedChannel)
+    }
+
+    Column(Modifier.fillMaxWidth()) {
+        // 实验状态行：计时 + 实时/冻结 + 记录点数
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StaticText(
+                stringResource(R.string.graph_elapsed) + " " + elapsedText,
+                scheme.onSurface, 14.sp, tabular = true, maxLines = 1
+            )
+            Spacer(Modifier.width(8.dp))
+            StaticText(
+                stringResource(if (isPaused) R.string.graph_frozen else R.string.graph_live),
+                if (isPaused) scheme.tertiary else scheme.primary, 11.sp, maxLines = 1
+            )
+            Spacer(Modifier.weight(1f))
+            StaticText(
+                stringResource(R.string.graph_recorded, records.size),
+                scheme.onSurfaceVariant, 11.sp, tabular = true, maxLines = 1
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+
+        // 时间窗口选择
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StaticText(stringResource(R.string.graph_window_label), scheme.onSurfaceVariant, 11.sp, maxLines = 1)
+            Spacer(Modifier.width(8.dp))
+            listOf(10_000L, 30_000L, 60_000L, 120_000L).forEach { w ->
+                val on = w == windowMs
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(if (on) scheme.primary.copy(alpha = 0.16f) else Color.Transparent)
+                        .border(1.dp, if (on) scheme.primary else scheme.outline.copy(alpha = 0.5f), CircleShape)
+                        .clickable(interactionSource = null, indication = null) { onWindowMs(w) }
+                        .padding(horizontal = 10.dp, vertical = 3.dp)
+                ) {
+                    StaticText(
+                        "${w / 1000L} ${stringResource(R.string.graph_units_s)}",
+                        if (on) scheme.primary else scheme.onSurfaceVariant, 11.sp, maxLines = 1
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+
+        // 通道胶囊（横向滚动，点击单选组合轴 / 再点叠加多通道）
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            GRAPH_CHANNELS.forEachIndexed { idx, (key, _) ->
+                val selected = key == selectedChannel || key in extraChannels
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(if (selected) scheme.primary.copy(alpha = 0.16f) else Color.Transparent)
+                        .border(1.dp, if (selected) scheme.primary else scheme.outline.copy(alpha = 0.5f), CircleShape)
+                        .clickable(interactionSource = null, indication = null) {
+                            if (key == "accel_xyz" || key == "mag_xyz") onSelectChannel(key)
+                            else onToggleChannel(key)
+                        }
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    StaticText(
+                        graphChannelLabel(key),
+                        if (selected) scheme.primary else scheme.onSurfaceVariant,
+                        11.sp, maxLines = 1
+                    )
+                }
+                if (idx < GRAPH_CHANNELS.lastIndex) Spacer(Modifier.width(6.dp))
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+
+        // 主曲线画布：Double 精度时间轴，支持暂停后水平拖动平移
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(260.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(scheme.surfaceContainer)
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures { change, dragAmount ->
+                        change.consume()
+                        onPanMs((panMs - dragAmount.toLong() * 120L).coerceIn(0L, 180_000L))
+                    }
+                }
+        ) {
+            GraphCanvas(
+                modifier = Modifier.matchParentSize(),
+                points = history,
+                channels = activeChannels,
+                marks = marks,
+                windowMs = windowMs,
+                panMs = panMs,
+                scheme = scheme
+            )
+            if (history.none { it.metric in activeChannels }) {
+                StaticText(
+                    stringResource(R.string.graph_hint_empty),
+                    scheme.onSurfaceVariant, 13.sp,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        StaticText(
+            stringResource(R.string.graph_pan_hint),
+            scheme.onSurfaceVariant, 10.sp, maxLines = 1
+        )
+        Spacer(Modifier.height(10.dp))
+
+        // 每通道独立统计（会话累计，重置前不随 60 秒窗口消失）
+        activeChannels.forEach { ch ->
+            val st = computeChannelStats(history.filter { it.metric == ch })
+            StaticText(graphChannelLabel(ch), scheme.primary, 12.sp, FontWeight.Medium, maxLines = 1)
+            Spacer(Modifier.height(2.dp))
+            StaticText(
+                buildString {
+                    append(stringResource(R.string.graph_stat_current)).append(' ').append(fmtGraph(st.current))
+                    append("   ").append(stringResource(R.string.graph_stat_min)).append(' ').append(fmtGraph(st.min))
+                    append("   ").append(stringResource(R.string.graph_stat_max)).append(' ').append(fmtGraph(st.max))
+                    append('\n').append(stringResource(R.string.graph_stat_avg)).append(' ').append(fmtGraph(st.avg))
+                    append("   ").append(stringResource(R.string.graph_stat_std)).append(' ').append(fmtGraph(st.std))
+                    append("   ").append(stringResource(R.string.graph_stat_count)).append(' ').append(st.count)
+                    append('\n').append(stringResource(R.string.graph_stat_integral)).append(' ').append(fmtGraph(st.integral))
+                    append("   ").append(stringResource(R.string.graph_stat_slope)).append(' ').append(fmtGraph(st.slope))
+                },
+                scheme.onSurface, 12.sp, tabular = true
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+
+        // 实验操作行
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            SmallAction(stringResource(R.string.graph_reset_stats), onResetStats)
+            Spacer(Modifier.width(6.dp))
+            SmallAction(stringResource(R.string.graph_reset_all), onResetExperiment)
+            Spacer(Modifier.width(6.dp))
+            SmallAction(stringResource(if (recording) R.string.graph_record_stop else R.string.graph_record_start), onToggleRecord)
+            Spacer(Modifier.width(6.dp))
+            SmallAction(stringResource(R.string.graph_mark), onAddMark)
+            Spacer(Modifier.width(6.dp))
+            SmallAction(stringResource(R.string.graph_export_csv), {
+                val csv = buildString {
+                    append("timestamp_ms,channel,value\n")
+                    if (records.isEmpty()) {
+                        append("# ").append(noRecordText).append('\n')
+                    } else {
+                        val base = records.firstOrNull { it.metric != "mark" }?.t ?: records.first().t
+                        records.forEach { append("${it.t - base},${it.metric},${it.v}\n") }
+                    }
+                }
+                onExportCsv(csv)
+            })
+            Spacer(Modifier.width(6.dp))
+            SmallAction(stringResource(R.string.graph_clear_records), onClearRecords)
+        }
+    }
+}
+
+private fun fmtGraph(v: Float?): String =
+    if (v == null) "--" else String.format(java.util.Locale.US, "%.2f", v)
+
+@Composable
+private fun SmallAction(label: String, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        shape = CircleShape,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp)
+    ) {
+        StaticText(label, MaterialTheme.colorScheme.onPrimary, 12.sp, maxLines = 1)
+    }
+}
+
+/**
+ * 60 秒滚动曲线：全部时间运算使用 Long / Double，避免 Float 在 epoch 毫秒下精度塌缩。
+ * 单色网格 + 最多 3 条 M3 颜色角色折线 + 标记竖线，无渐变发光、无动画。
+ */
+@Composable
+private fun GraphCanvas(
+    modifier: Modifier,
+    points: List<GraphPoint>,
+    channels: List<String>,
+    marks: List<Long>,
+    windowMs: Long,
+    panMs: Long,
+    scheme: ColorScheme
+) {
+    Canvas(modifier) {
+        val tEnd = System.currentTimeMillis() - panMs
+        val tStart = tEnd - windowMs
+        val visible = points.filter { it.t in tStart..tEnd && it.metric in channels }
+        val ys = visible.map { it.v }
+        var yMin = ys.minOrNull() ?: 0f
+        var yMax = ys.maxOrNull() ?: 1f
+        if (yMax - yMin < 1e-3f) { yMin -= 1f; yMax += 1f }
+        val pad = (yMax - yMin) * 0.12f
+        yMin -= pad; yMax += pad
+        val ySpan = (yMax - yMin).toDouble()
+
+        fun px(t: Long): Float =
+            (((t - tStart).toDouble() / windowMs.toDouble()).coerceIn(0.0, 1.0)).toFloat() * size.width
+        fun py(v: Float): Float =
+            size.height - (((v.toDouble() - yMin.toDouble()) / ySpan).coerceIn(0.0, 1.0)).toFloat() * size.height
+
+        val grid = scheme.outline.copy(alpha = 0.35f)
+        for (i in 0..4) {
+            val yy = size.height * i / 4f
+            drawLine(grid, Offset(0f, yy), Offset(size.width, yy), strokeWidth = 1.dp.toPx())
+            val xx = size.width * i / 4f
+            drawLine(grid, Offset(xx, 0f), Offset(xx, size.height), strokeWidth = 1.dp.toPx())
+        }
+        val markColor = scheme.tertiary.copy(alpha = 0.7f)
+        for (m in marks) {
+            if (m in tStart..tEnd) {
+                val x = px(m)
+                drawLine(markColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1.5.dp.toPx())
+            }
+        }
+        val lineColors = listOf(scheme.primary, scheme.secondary, scheme.tertiary)
+        channels.take(3).forEachIndexed { ci, ch ->
+            val pts = points.filter { it.metric == ch && it.t in tStart..tEnd }.sortedBy { it.t }
+            if (pts.size >= 2) {
+                val path = Path()
+                pts.forEachIndexed { i, p ->
+                    val x = px(p.t); val y = py(p.v)
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                drawPath(
+                    path,
+                    color = lineColors[ci % lineColors.size],
+                    style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                )
+            }
+        }
+    }
+}
+
 /** 静态预览：显示 0.0 km/h，不依赖动画、不依赖真实传感器 */
 @Preview(showBackground = true, backgroundColor = 0xFF121316, showSystemUi = true)
 @Composable
@@ -1553,7 +2116,8 @@ private fun PreviewSensorReadoutStatic() {
             isPaused = false,
             onTogglePause = {},
             onToggleUnit = {},
-            onToggleZero = {}
+            onToggleZero = {},
+            onExportCsv = {}
         )
     }
 }
