@@ -9,7 +9,7 @@
 Speed · Acceleration · Temperature · Altitude · Light · Proximity · Direction
 
 [![Build APK](https://github.com/caodax/Sensu/actions/workflows/build-apk.yml/badge.svg)](https://github.com/caodax/Sensu/actions/workflows/build-apk.yml)
-[![Release](https://img.shields.io/badge/APK-v1.5-5865F2)](https://github.com/caodax/Sensu/releases/latest)
+[![Release](https://img.shields.io/badge/APK-v1.6-5865F2)](https://github.com/caodax/Sensu/releases/latest)
 ![Platform](https://img.shields.io/badge/Android-8.0%2B-3DDC84)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF)
 ![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4)
@@ -39,7 +39,7 @@ Speed · Acceleration · Temperature · Altitude · Light · Proximity · Direct
 | 🎨 深色/浅色/跟随系统 + 紫蓝/青绿/暖橙/石墨灰 4 套主题色（Android 12+ 动态取色叠加） | 🎨 Dark/light/system + 4 accent palettes (dynamic color on Android 12+) |
 | ⏯️ 暂停/继续、单位切换 km/h↔m/s、°C↔°F、m↔ft | ⏯️ Pause/resume, unit switching km/h↔m/s, °C↔°F, m↔ft |
 | 🔍 详情浮层：原始读数、换算公式、精度与限制说明 | 🔍 Detail sheet: raw readings, formulas, accuracy & limitations |
-| 📈 多通道独立图表：按轴/变量纵向列 15 个独立图（车速、加速度与 X/Y/Z、温度、海拔、光照、接近、方向、磁力计 X/Y/Z、气压、GPS 原始），每图自带 X 轴时间 (秒) 刻度与 Y 轴专属单位刻度、独立 min/max+12% 自适应、5×5 网格与 2.5dp 折线 | 📈 Multiple independent charts: up to 15 per-axis/per-variable plots (speed, accel & X/Y/Z, temperature, altitude, light, proximity, direction, magnetometer X/Y/Z, pressure, GPS raw), each with time (s) / own Y-unit ticks, independent min/max+12% auto-scale, 5×5 grid and 2.5dp line |
+| 📈 入口选择 → 单页渲染：10 个传感器/参数入口（车速、加速度、温度、海拔、光照、接近、方向、磁力计、气压、GPS 原始），点哪项只组合该页的 1~4 张独立图；每图带 X 轴时间 (秒) 刻度与 Y 轴专属单位刻度、独立 min/max+12% 自适应、5×5 网格与 2.5dp 折线 | 📈 Pick a sensor → render only that page: 10 entries (speed, accel, temp, altitude, light, proximity, direction, magnetometer, pressure, GPS raw), each page composes only its own 1–4 charts with time (s) / own Y-unit ticks, independent min/max+12% auto-scale, 5×5 grid and 2.5dp line |
 | ⏱ 10/30/60/120 s 时间窗口 + 实验计时 + 88dp 大圆暂停按钮：暂停冻结采样、恢复继续 | ⏱ 10/30/60/120 s time window + experiment timer + 88dp round pause button: pause freezes sampling, resume continues |
 | 💾 会话保存与回看：CSV 写入应用私有 filesDir，「已保存记录」可打开回看或删除，无需额外权限 | 💾 Session save & replay: CSV into app-private filesDir, saved sessions can be reopened or deleted, no extra permissions |
 | 🔢 右上角「已记录 N 点」与每图采样点数同源，等于真实采样数 | 🔢 Header recorded count and per-chart sample counts share the same source of truth |

@@ -941,8 +941,9 @@ private fun SensorReadoutStaticScreen(
         if (visibleFlags.getOrElse(idx) { true }) item else null
     }
 
-    // 多通道独立图表 + 会话保存回看：暂停读数不变即停采，恢复续采
+    // 入口选择 → 单页渲染：只有当前选中传感器的页面进入组合树
     var viewMode by remember { mutableIntStateOf(0) } // 0=实时数值 1=实时曲线
+    var selectedSensor by remember { mutableStateOf("speed") }
     var graphWindowMs by remember { mutableLongStateOf(60_000L) }
     val history = remember { mutableStateListOf<GraphPoint>() }
     var replay by remember { mutableStateOf<SavedSession?>(null) }
@@ -956,7 +957,7 @@ private fun SensorReadoutStaticScreen(
         if (isPaused) accumulatedMs += max(0L, now - sessionStartMs)
         else sessionStartMs = now
     }
-    // 仅由读数快照变化驱动采样（无 delay、无循环刷新），与主页同源
+    // 单点统一追加与裁剪（无 delay、无循环刷新）；暂停读数不变即停采，恢复续采
     LaunchedEffect(shownReadout) {
         val now = System.currentTimeMillis()
         history.addAll(extractGraphPoints(now, shownReadout))
@@ -1131,7 +1132,9 @@ private fun SensorReadoutStaticScreen(
                 elapsedMs = elapsedMs,
                 windowMs = graphWindowMs,
                 isMetric = metric,
+                selectedSensor = selectedSensor,
                 replay = replay,
+                onSelectSensor = { selectedSensor = it },
                 onWindowMs = { graphWindowMs = it },
                 onSave = {
                     val saved = saveSession(context, history, graphWindowMs)
@@ -1695,35 +1698,51 @@ private data class SavedSession(
 private const val GRAPH_HISTORY_MS = 120_000L
 private const val SESSION_DIR = "sensu_sessions"
 
-/** 每个变量 / 轴通道独立成图，Y 轴单位随设置里的公制/英制切换 */
+/** 单图通道规格：标题单位与 Y 轴单位统一取 unit(isMetric)，避免 km/h/s 与 m/s² 打架 */
 private data class ChannelSpec(
     val key: String,
     val labelRes: Int,
     val unitMetric: String,
     val unitImperial: String,
-    val axisUnit: String = "",
     val axisSuffix: String = ""
 ) {
     fun unit(isMetric: Boolean): String = if (isMetric) unitMetric else unitImperial
-    fun yAxisUnit(isMetric: Boolean): String = axisUnit.ifEmpty { unit(isMetric) }
 }
 
-private val GRAPH_CHANNELS = listOf(
-    ChannelSpec("speed", R.string.name_speed, "km/h", "m/s"),
-    ChannelSpec("accel", R.string.name_accel, "km/h/s", "m/s²"),
-    ChannelSpec("accel_x", R.string.name_accel, "m/s²", "m/s²", axisSuffix = " X"),
-    ChannelSpec("accel_y", R.string.name_accel, "m/s²", "m/s²", axisSuffix = " Y"),
-    ChannelSpec("accel_z", R.string.name_accel, "m/s²", "m/s²", axisSuffix = " Z"),
-    ChannelSpec("temp", R.string.name_temp, "°C", "°F"),
-    ChannelSpec("altitude", R.string.name_altitude, "m", "ft"),
-    ChannelSpec("light", R.string.name_light, "lx", "lx"),
-    ChannelSpec("proximity", R.string.name_proximity, "cm", "cm"),
-    ChannelSpec("direction", R.string.name_direction, "°", "°"),
-    ChannelSpec("mag_x", R.string.graph_channel_mag, "µT", "µT", "B (µT)", " X"),
-    ChannelSpec("mag_y", R.string.graph_channel_mag, "µT", "µT", "B (µT)", " Y"),
-    ChannelSpec("mag_z", R.string.graph_channel_mag, "µT", "µT", "B (µT)", " Z"),
-    ChannelSpec("pressure_hpa", R.string.graph_channel_pressure, "hPa", "hPa"),
-    ChannelSpec("gps_ms", R.string.graph_channel_gps, "m/s", "m/s")
+/** 点击入口只组合该传感器页：每页最多 4 张图，数量受控 */
+private data class SensorPage(
+    val key: String,
+    val labelRes: Int,
+    val channels: List<ChannelSpec>
+)
+
+private val CH_SPEED = ChannelSpec("speed", R.string.name_speed, "km/h", "m/s")
+private val CH_ACCEL = ChannelSpec("accel", R.string.name_accel, "km/h/s", "m/s²")
+private val CH_ACCEL_X = ChannelSpec("accel_x", R.string.name_accel, "m/s²", "m/s²", " X")
+private val CH_ACCEL_Y = ChannelSpec("accel_y", R.string.name_accel, "m/s²", "m/s²", " Y")
+private val CH_ACCEL_Z = ChannelSpec("accel_z", R.string.name_accel, "m/s²", "m/s²", " Z")
+private val CH_TEMP = ChannelSpec("temp", R.string.name_temp, "°C", "°F")
+private val CH_ALTITUDE = ChannelSpec("altitude", R.string.name_altitude, "m", "ft")
+private val CH_LIGHT = ChannelSpec("light", R.string.name_light, "lx", "lx")
+private val CH_PROXIMITY = ChannelSpec("proximity", R.string.name_proximity, "cm", "cm")
+private val CH_DIRECTION = ChannelSpec("direction", R.string.name_direction, "°", "°")
+private val CH_MAG_X = ChannelSpec("mag_x", R.string.graph_channel_mag, "B (µT)", "B (µT)", " X")
+private val CH_MAG_Y = ChannelSpec("mag_y", R.string.graph_channel_mag, "B (µT)", "B (µT)", " Y")
+private val CH_MAG_Z = ChannelSpec("mag_z", R.string.graph_channel_mag, "B (µT)", "B (µT)", " Z")
+private val CH_PRESSURE = ChannelSpec("pressure_hpa", R.string.graph_channel_pressure, "hPa", "hPa")
+private val CH_GPS = ChannelSpec("gps_ms", R.string.graph_channel_gps, "m/s", "m/s")
+
+private val SENSOR_PAGES = listOf(
+    SensorPage("speed", R.string.name_speed, listOf(CH_SPEED)),
+    SensorPage("accel", R.string.name_accel, listOf(CH_ACCEL, CH_ACCEL_X, CH_ACCEL_Y, CH_ACCEL_Z)),
+    SensorPage("temp", R.string.name_temp, listOf(CH_TEMP)),
+    SensorPage("altitude", R.string.name_altitude, listOf(CH_ALTITUDE)),
+    SensorPage("light", R.string.name_light, listOf(CH_LIGHT)),
+    SensorPage("proximity", R.string.name_proximity, listOf(CH_PROXIMITY)),
+    SensorPage("direction", R.string.name_direction, listOf(CH_DIRECTION)),
+    SensorPage("mag", R.string.graph_channel_mag, listOf(CH_MAG_X, CH_MAG_Y, CH_MAG_Z)),
+    SensorPage("pressure", R.string.graph_channel_pressure, listOf(CH_PRESSURE)),
+    SensorPage("gps", R.string.graph_channel_gps, listOf(CH_GPS))
 )
 
 private val FIRST_NUMBER = Regex("[+-]?\\d+(\\.\\d+)?")
@@ -1812,7 +1831,11 @@ private fun deleteSavedSession(context: Context, session: SavedSession) {
     }
 }
 
-/** 多图实验页：按轴/变量纵向列独立图表，每图自带 X/Y 刻度与单位、独立 Y 自适应 */
+/**
+ * 入口选择 → 单页渲染：
+ * 顶部是传感器/参数入口列表，点击后只有当前选中页进入组合树；
+ * 未选中页不组合、不绘制 Canvas、不跑该页的分组与排序。
+ */
 @Composable
 private fun GraphScreen(
     history: List<GraphPoint>,
@@ -1820,7 +1843,9 @@ private fun GraphScreen(
     elapsedMs: Long,
     windowMs: Long,
     isMetric: Boolean,
+    selectedSensor: String,
     replay: SavedSession?,
+    onSelectSensor: (String) -> Unit,
     onWindowMs: (Long) -> Unit,
     onSave: () -> Unit,
     onOpenSavedList: () -> Unit,
@@ -1830,15 +1855,17 @@ private fun GraphScreen(
     val sec = elapsedMs / 1000L
     val elapsedText = "%02d:%02d".format(sec / 60L, sec % 60L)
     val source = replay?.points ?: history
-    val count = source.size
+    val totalCount = source.size
+    val page = SENSOR_PAGES.firstOrNull { it.key == selectedSensor } ?: SENSOR_PAGES[0]
     val tEnd = if (replay != null) {
         (source.maxOfOrNull { it.t } ?: System.currentTimeMillis())
     } else {
         System.currentTimeMillis()
     }
+    val tMin = tEnd - windowMs
 
     Column(Modifier.fillMaxWidth()) {
-        // 实验状态行：计时 + 真实采样总数（与每图点数同源）
+        // 实验状态行：总记录数（真实采样总数）与当前窗口点数分开表述
         Row(verticalAlignment = Alignment.CenterVertically) {
             StaticText(
                 stringResource(R.string.graph_elapsed) + " " + elapsedText,
@@ -1846,21 +1873,40 @@ private fun GraphScreen(
             )
             Spacer(Modifier.weight(1f))
             StaticText(
-                stringResource(R.string.graph_record_count, count),
+                stringResource(R.string.graph_record_count, totalCount),
                 scheme.onSurfaceVariant, 12.sp, tabular = true, maxLines = 1
             )
         }
         Spacer(Modifier.height(8.dp))
 
-        // 回放提示 / 窗口档位 + 保存与已保存记录入口
-        if (replay != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                StaticText(stringResource(R.string.graph_replay), scheme.tertiary, 12.sp, maxLines = 1)
-                Spacer(Modifier.weight(1f))
-                SmallAction(stringResource(R.string.graph_back_live), onExitReplay)
+        // 传感器 / 参数入口列表（横向滚动，点击才进入对应页）
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            SENSOR_PAGES.forEachIndexed { idx, item ->
+                val active = item.key == page.key
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(if (active) scheme.primary.copy(alpha = 0.16f) else Color.Transparent)
+                        .border(
+                            1.dp,
+                            if (active) scheme.primary else scheme.outline.copy(alpha = 0.5f),
+                            CircleShape
+                        )
+                        .clickable(interactionSource = null, indication = null) { onSelectSensor(item.key) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    StaticText(
+                        stringResource(item.labelRes),
+                        if (active) scheme.primary else scheme.onSurfaceVariant,
+                        12.sp, maxLines = 1
+                    )
+                }
+                if (idx < SENSOR_PAGES.lastIndex) Spacer(Modifier.width(8.dp))
             }
-            Spacer(Modifier.height(8.dp))
         }
+        Spacer(Modifier.height(10.dp))
+
+        // 时间窗口档位单独一行（窗口跟随选中档位参与 x 映射）
         Row(verticalAlignment = Alignment.CenterVertically) {
             StaticText(stringResource(R.string.graph_window), scheme.onSurfaceVariant, 11.sp, maxLines = 1)
             Spacer(Modifier.width(6.dp))
@@ -1881,36 +1927,73 @@ private fun GraphScreen(
                 }
                 Spacer(Modifier.width(4.dp))
             }
-            Spacer(Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(8.dp))
+
+        // 保存 / 已保存记录独占一行，不与窗口胶囊挤在一起
+        Row(Modifier.fillMaxWidth()) {
             SmallAction(stringResource(R.string.graph_save), onSave)
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(8.dp))
             SmallAction(stringResource(R.string.graph_saved_list), onOpenSavedList)
+            if (replay != null) {
+                Spacer(Modifier.weight(1f))
+                SmallAction(stringResource(R.string.graph_back_live), onExitReplay)
+            }
         }
         Spacer(Modifier.height(12.dp))
 
-        // 按传感器实际有的轴/变量通道纵向列独立图表
-        val activeSpecs = GRAPH_CHANNELS.filter { spec ->
-            source.any { it.metric == spec.key && it.t in (tEnd - windowMs)..tEnd }
-        }
-        if (activeSpecs.isEmpty()) {
-            StaticText(
-                stringResource(R.string.graph_hint_empty),
-                scheme.onSurfaceVariant, 13.sp,
-                modifier = Modifier.padding(vertical = 48.dp)
-            )
-        } else {
-            activeSpecs.forEach { spec ->
-                ChannelChart(
-                    spec = spec,
-                    points = source,
-                    tEnd = tEnd,
-                    windowMs = windowMs,
-                    isMetric = isMetric,
-                    scheme = scheme
-                )
-                Spacer(Modifier.height(20.dp))
-            }
-        }
+        // 只组合当前页：一次 filter + groupBy + sortedBy，最多 4 张图
+        SensorPageContent(
+            page = page,
+            source = source,
+            tMin = tMin,
+            windowMs = windowMs,
+            isMetric = isMetric,
+            scheme = scheme,
+            isReplay = replay != null
+        )
+    }
+}
+
+/** 当前传感器专属页：只对该页通道做分组与绘制，最多 4 张 Canvas */
+@Composable
+private fun SensorPageContent(
+    page: SensorPage,
+    source: List<GraphPoint>,
+    tMin: Long,
+    windowMs: Long,
+    isMetric: Boolean,
+    scheme: ColorScheme,
+    isReplay: Boolean
+) {
+    val keys = page.channels.map { it.key }.toSet()
+    val tEnd = tMin + windowMs
+    // 全量缓冲只遍历一次，按当前页通道分组并排序，未选中通道完全不参与计算
+    val grouped = source
+        .filter { it.metric in keys && it.t in tMin..tEnd }
+        .groupBy { it.metric }
+        .mapValues { (_, list) -> list.sortedBy { it.t } }
+
+    val visibleSpecs = page.channels.filter { grouped[it.key].orEmpty().isNotEmpty() }
+    if (visibleSpecs.isEmpty()) {
+        StaticText(
+            stringResource(R.string.graph_hint_empty) +
+                if (isReplay) "" else "",
+            scheme.onSurfaceVariant, 13.sp,
+            modifier = Modifier.padding(vertical = 48.dp)
+        )
+        return
+    }
+    visibleSpecs.forEach { spec ->
+        ChannelChart(
+            spec = spec,
+            series = grouped[spec.key].orEmpty(),
+            tMin = tMin,
+            windowMs = windowMs,
+            isMetric = isMetric,
+            scheme = scheme
+        )
+        Spacer(Modifier.height(20.dp))
     }
 }
 
@@ -1918,14 +2001,12 @@ private fun GraphScreen(
 @Composable
 private fun ChannelChart(
     spec: ChannelSpec,
-    points: List<GraphPoint>,
-    tEnd: Long,
+    series: List<GraphPoint>,
+    tMin: Long,
     windowMs: Long,
     isMetric: Boolean,
     scheme: ColorScheme
 ) {
-    val tMin = tEnd - windowMs
-    val series = points.filter { it.metric == spec.key && it.t in tMin..tEnd }.sortedBy { it.t }
     val ys = series.map { it.v }
     var yMin = ys.minOrNull() ?: 0f
     var yMax = ys.maxOrNull() ?: 1f
@@ -1933,15 +2014,15 @@ private fun ChannelChart(
     val pad = (yMax - yMin) * 0.12f
     yMin -= pad
     yMax += pad
+    // 标题单位与 Y 轴单位统一，避免单位打架
     val unit = spec.unit(isMetric)
-    val yUnit = spec.yAxisUnit(isMetric)
     val label = stringResource(spec.labelRes) + spec.axisSuffix
 
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.Bottom) {
             StaticText(label, scheme.onSurface, 15.sp, FontWeight.Medium, maxLines = 1)
             Spacer(Modifier.width(6.dp))
-            StaticText(yUnit, scheme.onSurfaceVariant, 11.sp, maxLines = 1)
+            StaticText(unit, scheme.onSurfaceVariant, 11.sp, maxLines = 1)
             Spacer(Modifier.weight(1f))
             StaticText(fmtGraph(ys.lastOrNull()), scheme.onSurface, 20.sp, tabular = true, maxLines = 1)
             Spacer(Modifier.width(3.dp))
@@ -1968,13 +2049,6 @@ private fun ChannelChart(
                     .background(scheme.surfaceContainer)
             ) {
                 ChartCanvas(Modifier.matchParentSize(), series, tMin, windowMs, yMin, yMax, scheme)
-                if (series.isEmpty()) {
-                    StaticText(
-                        stringResource(R.string.graph_hint_empty),
-                        scheme.onSurfaceVariant, 11.sp,
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                }
             }
         }
         Spacer(Modifier.height(2.dp))
@@ -1989,7 +2063,10 @@ private fun ChannelChart(
         }
         Spacer(Modifier.height(2.dp))
         StaticText(
-            stringResource(R.string.graph_time_axis) + " · " + series.size + " " + stringResource(R.string.graph_samples),
+            stringResource(R.string.graph_time_axis) + " · " +
+                stringResource(R.string.graph_window) + " " + (windowMs / 1000L) + " " +
+                stringResource(R.string.graph_units_s) + " · " +
+                series.size + " " + stringResource(R.string.graph_samples),
             scheme.onSurfaceVariant, 10.sp, tabular = true, maxLines = 1
         )
     }
