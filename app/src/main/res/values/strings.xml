@@ -143,4 +143,20 @@
         <item>刷新速度影响耗电：省电约 2 次/秒、标准约 5–10 次/秒、灵敏约 10–15 次/秒；更高频率会更耗电，但显示更跟手。</item>
     </string-array>
     <string name="tab_values">实时数值</string>
+    <string name="graph_channel_mag">磁力计</string>
+    <string name="graph_channel_pressure">气压</string>
+    <string name="graph_channel_gps">GPS 原始</string>
+    <string name="graph_time_axis">时间 (秒)</string>
+    <string name="graph_save">保存</string>
+    <string name="graph_saved_list">已保存记录</string>
+    <string name="graph_saved_open">打开</string>
+    <string name="graph_saved_delete">删除</string>
+    <string name="graph_saved_empty">暂无已保存记录</string>
+    <string name="graph_saved_toast">已保存 %1$d 个采样点</string>
+    <string name="graph_deleted_toast">已删除</string>
+    <string name="graph_save_failed">保存失败</string>
+    <string name="graph_replay">回看</string>
+    <string name="graph_back_live">返回实时</string>
+    <string name="graph_record_count">已记录 %1$d 点</string>
+    <string name="graph_units_s">s</string>
 </resources>

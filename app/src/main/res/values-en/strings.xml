@@ -137,4 +137,20 @@
         <item>Refresh rate affects battery: Eco ≈ 2/s, Standard ≈ 5–10/s, Fast ≈ 10–15/s; higher rates use more power but feel more responsive.</item>
     </string-array>
     <string name="tab_values">Live values</string>
+    <string name="graph_channel_mag">Magnetometer</string>
+    <string name="graph_channel_pressure">Pressure</string>
+    <string name="graph_channel_gps">GPS raw</string>
+    <string name="graph_time_axis">Time (s)</string>
+    <string name="graph_save">Save</string>
+    <string name="graph_saved_list">Saved sessions</string>
+    <string name="graph_saved_open">Open</string>
+    <string name="graph_saved_delete">Delete</string>
+    <string name="graph_saved_empty">No saved sessions</string>
+    <string name="graph_saved_toast">Saved %1$d samples</string>
+    <string name="graph_deleted_toast">Deleted</string>
+    <string name="graph_save_failed">Save failed</string>
+    <string name="graph_replay">Replay</string>
+    <string name="graph_back_live">Back to live</string>
+    <string name="graph_record_count">%1$d points recorded</string>
+    <string name="graph_units_s">s</string>
 </resources>

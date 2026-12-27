@@ -941,12 +941,16 @@ private fun SensorReadoutStaticScreen(
         if (visibleFlags.getOrElse(idx) { true }) item else null
     }
 
-    // phyphox 规格：单选指标 → 单指标采样 → 单折线；暂停读数不变即停采，恢复续采
+    // 多通道独立图表 + 会话保存回看：暂停读数不变即停采，恢复续采
     var viewMode by remember { mutableIntStateOf(0) } // 0=实时数值 1=实时曲线
-    var selectedMetric by remember { mutableIntStateOf(0) } // 0=车速 1=加速度 2=温度 3=海拔 4=光照 5=接近 6=方向
+    var graphWindowMs by remember { mutableLongStateOf(60_000L) }
     val history = remember { mutableStateListOf<GraphPoint>() }
+    var replay by remember { mutableStateOf<SavedSession?>(null) }
+    var savedFiles by remember { mutableStateOf(emptyList<SavedSession>()) }
+    var savedListOpen by remember { mutableStateOf(false) }
     var sessionStartMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var accumulatedMs by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(Unit) { savedFiles = loadSavedSessions(context) }
     LaunchedEffect(isPaused) {
         val now = System.currentTimeMillis()
         if (isPaused) accumulatedMs += max(0L, now - sessionStartMs)
@@ -959,6 +963,9 @@ private fun SensorReadoutStaticScreen(
         history.removeAll { it.t < now - 120_000L }
     }
     val elapsedMs = accumulatedMs + if (isPaused) 0L else max(0L, System.currentTimeMillis() - sessionStartMs)
+    val savedToast = stringResource(R.string.graph_saved_toast)
+    val deletedToast = stringResource(R.string.graph_deleted_toast)
+    val saveFailedToast = stringResource(R.string.graph_save_failed)
 
     Column(
         modifier = Modifier
@@ -1122,9 +1129,21 @@ private fun SensorReadoutStaticScreen(
                 history = history,
                 isPaused = isPaused,
                 elapsedMs = elapsedMs,
-                selectedMetric = selectedMetric,
+                windowMs = graphWindowMs,
                 isMetric = metric,
-                onSelectMetric = { selectedMetric = it }
+                replay = replay,
+                onWindowMs = { graphWindowMs = it },
+                onSave = {
+                    val saved = saveSession(context, history, graphWindowMs)
+                    savedFiles = loadSavedSessions(context)
+                    Toast.makeText(
+                        context,
+                        if (saved != null) savedToast.format(saved.points.size) else saveFailedToast,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                },
+                onOpenSavedList = { savedFiles = loadSavedSessions(context); savedListOpen = true },
+                onExitReplay = { replay = null }
             )
         }
 
@@ -1159,6 +1178,24 @@ private fun SensorReadoutStaticScreen(
                 colorFilter = ColorFilter.tint(buttonFg)
             )
         }
+    }
+
+    // 已保存记录浮层：回看 / 删除，纯 Compose Dialog（不碰 Manifest 与权限）
+    if (savedListOpen) {
+        SavedListSheet(
+            sessions = savedFiles,
+            onOpen = { item ->
+                replay = item
+                savedListOpen = false
+                viewMode = 1
+            },
+            onDelete = { item ->
+                deleteSavedSession(context, item)
+                savedFiles = loadSavedSessions(context)
+                Toast.makeText(context, deletedToast, Toast.LENGTH_SHORT).show()
+            },
+            onDismiss = { savedListOpen = false }
+        )
     }
 
     // 详情浮层
@@ -1641,84 +1678,167 @@ private fun DetailSheet(
     }
 }
 
-/** phyphox 规格采样点：t 毫秒时间戳、metric 指标序号(0..6)、v 数值 */
-private data class GraphPoint(val t: Long, val metric: Int, val v: Float)
+/**
+ * 采样点：t 毫秒时间戳、metric/channel 通道键、v 数值。
+ * 与主页读数同源，经 LaunchedEffect(shownReadout) 追加，裁剪 now-120_000。
+ */
+private data class GraphPoint(val t: Long, val metric: String, val v: Float)
 
-/** 绘图时间窗固定 60 s；X 轴映射 x = (t - tMin) / GRAPH_WINDOW_MS */
-private const val GRAPH_WINDOW_MS = 60_000L
+/** 单次会话保存记录：写入应用私有 filesDir/sensu_sessions，不新增权限与 FileProvider */
+private data class SavedSession(
+    val id: String,
+    val createdAt: Long,
+    val points: List<GraphPoint>,
+    val windowMs: Long
+)
 
-/** 7 个单选指标胶囊，顺序与 extractGraphPoints 的 metric 序号一一对应 */
-private val GRAPH_METRIC_LABELS = listOf(
-    R.string.name_speed,
-    R.string.name_accel,
-    R.string.name_temp,
-    R.string.name_altitude,
-    R.string.name_light,
-    R.string.name_proximity,
-    R.string.name_direction
+private const val GRAPH_HISTORY_MS = 120_000L
+private const val SESSION_DIR = "sensu_sessions"
+
+/** 每个变量 / 轴通道独立成图，Y 轴单位随设置里的公制/英制切换 */
+private data class ChannelSpec(
+    val key: String,
+    val labelRes: Int,
+    val unitMetric: String,
+    val unitImperial: String,
+    val axisUnit: String = "",
+    val axisSuffix: String = ""
+) {
+    fun unit(isMetric: Boolean): String = if (isMetric) unitMetric else unitImperial
+    fun yAxisUnit(isMetric: Boolean): String = axisUnit.ifEmpty { unit(isMetric) }
+}
+
+private val GRAPH_CHANNELS = listOf(
+    ChannelSpec("speed", R.string.name_speed, "km/h", "m/s"),
+    ChannelSpec("accel", R.string.name_accel, "km/h/s", "m/s²"),
+    ChannelSpec("accel_x", R.string.name_accel, "m/s²", "m/s²", axisSuffix = " X"),
+    ChannelSpec("accel_y", R.string.name_accel, "m/s²", "m/s²", axisSuffix = " Y"),
+    ChannelSpec("accel_z", R.string.name_accel, "m/s²", "m/s²", axisSuffix = " Z"),
+    ChannelSpec("temp", R.string.name_temp, "°C", "°F"),
+    ChannelSpec("altitude", R.string.name_altitude, "m", "ft"),
+    ChannelSpec("light", R.string.name_light, "lx", "lx"),
+    ChannelSpec("proximity", R.string.name_proximity, "cm", "cm"),
+    ChannelSpec("direction", R.string.name_direction, "°", "°"),
+    ChannelSpec("mag_x", R.string.graph_channel_mag, "µT", "µT", "B (µT)", " X"),
+    ChannelSpec("mag_y", R.string.graph_channel_mag, "µT", "µT", "B (µT)", " Y"),
+    ChannelSpec("mag_z", R.string.graph_channel_mag, "µT", "µT", "B (µT)", " Z"),
+    ChannelSpec("pressure_hpa", R.string.graph_channel_pressure, "hPa", "hPa"),
+    ChannelSpec("gps_ms", R.string.graph_channel_gps, "m/s", "m/s")
 )
 
 private val FIRST_NUMBER = Regex("[+-]?\\d+(\\.\\d+)?")
 
-/** 按第三节数据链解析 7 项读数：0=speed，1..4=complications[0..3].value，5=接近 raw cm，6=方向 raw 方位角 */
+/** 按原映射与 regex 从 StaticReadout 解析全部通道；缺硬件通道自然不产生采样 */
 private fun extractGraphPoints(nowMs: Long, r: StaticReadout): List<GraphPoint> {
     val out = mutableListOf<GraphPoint>()
-    fun add(metric: Int, text: String?) {
+    fun add(key: String, text: String?) {
         if (text == null) return
         val m = FIRST_NUMBER.find(text) ?: return
-        m.value.toFloatOrNull()?.let { out.add(GraphPoint(nowMs, metric, it)) }
+        m.value.toFloatOrNull()?.let { out.add(GraphPoint(nowMs, key, it)) }
     }
-    add(0, r.speed.value)
-    r.complications.getOrNull(0)?.let { add(1, it.value) }
-    r.complications.getOrNull(1)?.let { add(2, it.value) }
-    r.complications.getOrNull(2)?.let { add(3, it.value) }
-    r.complications.getOrNull(3)?.let { add(4, it.value) }
-    r.complications.getOrNull(4)?.let { add(5, it.raw) }
+    add("speed", r.speed.value)
+    r.complications.getOrNull(0)?.let { add("accel", it.value) }
+    r.complications.getOrNull(1)?.let { add("temp", it.value) }
+    r.complications.getOrNull(2)?.let { add("altitude", it.value) }
+    r.complications.getOrNull(3)?.let { add("light", it.value) }
+    r.complications.getOrNull(4)?.let { add("proximity", it.raw) }
     r.complications.getOrNull(5)?.let { item ->
         if (item.value.startsWith("不支持") || item.value.startsWith("Not supported")) return@let
         val m = Regex("(?:方位角|azimuth)\\s*([+-]?\\d+(?:\\.\\d+)?)", RegexOption.IGNORE_CASE)
             .find(item.raw)
         val az = m?.groupValues?.get(1)?.toFloatOrNull() ?: r.compassAzimuth
-        out.add(GraphPoint(nowMs, 6, az))
+        out.add(GraphPoint(nowMs, "direction", az))
     }
+    r.rawChannels.forEach { (k, v) -> out.add(GraphPoint(nowMs, k, v)) }
     return out
 }
 
-/** 曲线最新数值的单位，与主页单位口径一致 */
-private fun graphUnit(metric: Int, isMetric: Boolean): String = when (metric) {
-    0 -> if (isMetric) "km/h" else "m/s"
-    1 -> if (isMetric) "km/h/s" else "m/s²"
-    2 -> if (isMetric) "°C" else "°F"
-    3 -> if (isMetric) "m" else "ft"
-    4 -> "lx"
-    5 -> "cm"
-    else -> "°"
+/** 保存会话到应用私有 filesDir（CSV），不新增权限 */
+private fun saveSession(context: Context, points: List<GraphPoint>, windowMs: Long): SavedSession? {
+    if (points.isEmpty()) return null
+    return try {
+        val dir = File(context.filesDir, SESSION_DIR)
+        if (!dir.exists() && !dir.mkdirs()) return null
+        val id = "sensu-${System.currentTimeMillis()}.csv"
+        val file = File(dir, id)
+        file.printWriter(Charsets.UTF_8).use { w ->
+            w.println("# created=${System.currentTimeMillis()},window=$windowMs")
+            w.println("timestamp_ms,channel,value")
+            points.sortedBy { it.t }.forEach { p ->
+                w.println("${p.t},${p.metric},${p.v}")
+            }
+        }
+        SavedSession(id, System.currentTimeMillis(), points.sortedBy { it.t }, windowMs)
+    } catch (_: Throwable) {
+        null
+    }
 }
 
-/** 实时曲线页：7 个互斥单选胶囊 + 单条 primary 折线 + 最新数值/单位/采样点数 */
+private fun loadSavedSessions(context: Context): List<SavedSession> {
+    val dir = File(context.filesDir, SESSION_DIR)
+    val files = dir.listFiles { f -> f.isFile && f.name.endsWith(".csv") } ?: return emptyList()
+    return files.sortedByDescending { it.name }.mapNotNull { f ->
+        try {
+            var created = 0L
+            var window = 60_000L
+            val pts = mutableListOf<GraphPoint>()
+            f.forEachLine(Charsets.UTF_8) { line ->
+                if (line.startsWith("#")) {
+                    Regex("created=(\\d+)").find(line)?.let { created = it.groupValues[1].toLong() }
+                    Regex("window=(\\d+)").find(line)?.let { window = it.groupValues[1].toLong() }
+                } else if (line.startsWith("timestamp_ms,")) {
+                    // 表头跳过
+                } else {
+                    val cols = line.split(",")
+                    if (cols.size >= 3) {
+                        val t = cols[0].toLongOrNull()
+                        val v = cols[2].toFloatOrNull()
+                        if (t != null && v != null) pts.add(GraphPoint(t, cols[1], v))
+                    }
+                }
+            }
+            if (pts.isEmpty()) null else SavedSession(f.name, created, pts, window)
+        } catch (_: Throwable) {
+            null
+        }
+    }
+}
+
+private fun deleteSavedSession(context: Context, session: SavedSession) {
+    try {
+        File(File(context.filesDir, SESSION_DIR), session.id).delete()
+    } catch (_: Throwable) {
+        // 忽略删除失败
+    }
+}
+
+/** 多图实验页：按轴/变量纵向列独立图表，每图自带 X/Y 刻度与单位、独立 Y 自适应 */
 @Composable
 private fun GraphScreen(
     history: List<GraphPoint>,
     isPaused: Boolean,
     elapsedMs: Long,
-    selectedMetric: Int,
+    windowMs: Long,
     isMetric: Boolean,
-    onSelectMetric: (Int) -> Unit
+    replay: SavedSession?,
+    onWindowMs: (Long) -> Unit,
+    onSave: () -> Unit,
+    onOpenSavedList: () -> Unit,
+    onExitReplay: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
     val sec = elapsedMs / 1000L
     val elapsedText = "%02d:%02d".format(sec / 60L, sec % 60L)
-
-    // 严格按选中指标过滤，时间窗 60 秒；右上角与下方共用同一 count
-    val tEnd = System.currentTimeMillis()
-    val tMin = tEnd - GRAPH_WINDOW_MS
-    val points = history
-        .filter { it.metric == selectedMetric && it.t in tMin..tEnd }
-        .sortedBy { it.t }
-    val count = points.size
-    val latest = points.lastOrNull()?.v
+    val source = replay?.points ?: history
+    val count = source.size
+    val tEnd = if (replay != null) {
+        (source.maxOfOrNull { it.t } ?: System.currentTimeMillis())
+    } else {
+        System.currentTimeMillis()
+    }
 
     Column(Modifier.fillMaxWidth()) {
+        // 实验状态行：计时 + 真实采样总数（与每图点数同源）
         Row(verticalAlignment = Alignment.CenterVertically) {
             StaticText(
                 stringResource(R.string.graph_elapsed) + " " + elapsedText,
@@ -1726,107 +1846,170 @@ private fun GraphScreen(
             )
             Spacer(Modifier.weight(1f))
             StaticText(
-                "$count " + stringResource(R.string.graph_samples),
+                stringResource(R.string.graph_record_count, count),
                 scheme.onSurfaceVariant, 12.sp, tabular = true, maxLines = 1
             )
         }
         Spacer(Modifier.height(8.dp))
 
-        // 7 个单选胶囊：只有当前项高亮，点击立即切换单指标
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-            GRAPH_METRIC_LABELS.forEachIndexed { idx, labelRes ->
-                val active = idx == selectedMetric
+        // 回放提示 / 窗口档位 + 保存与已保存记录入口
+        if (replay != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StaticText(stringResource(R.string.graph_replay), scheme.tertiary, 12.sp, maxLines = 1)
+                Spacer(Modifier.weight(1f))
+                SmallAction(stringResource(R.string.graph_back_live), onExitReplay)
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StaticText(stringResource(R.string.graph_window), scheme.onSurfaceVariant, 11.sp, maxLines = 1)
+            Spacer(Modifier.width(6.dp))
+            listOf(10_000L, 30_000L, 60_000L, 120_000L).forEach { w ->
+                val on = w == windowMs
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(if (active) scheme.primary.copy(alpha = 0.16f) else Color.Transparent)
-                        .border(
-                            1.dp,
-                            if (active) scheme.primary else scheme.outline.copy(alpha = 0.5f),
-                            CircleShape
-                        )
-                        .clickable(interactionSource = null, indication = null) { onSelectMetric(idx) }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .background(if (on) scheme.primary.copy(alpha = 0.16f) else Color.Transparent)
+                        .border(1.dp, if (on) scheme.primary else scheme.outline.copy(alpha = 0.5f), CircleShape)
+                        .clickable(interactionSource = null, indication = null) { onWindowMs(w) }
+                        .padding(horizontal = 9.dp, vertical = 3.dp)
                 ) {
                     StaticText(
-                        stringResource(labelRes),
-                        if (active) scheme.primary else scheme.onSurfaceVariant,
-                        12.sp, maxLines = 1
+                        "${w / 1000L} ${stringResource(R.string.graph_units_s)}",
+                        if (on) scheme.primary else scheme.onSurfaceVariant, 11.sp, maxLines = 1
                     )
                 }
-                if (idx < GRAPH_METRIC_LABELS.lastIndex) Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(4.dp))
             }
-        }
-        Spacer(Modifier.height(12.dp))
-
-        // 300dp 图表：5×5 网格 + 单条 primary 折线 + Y 轴按当前指标自适应
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(300.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(scheme.surfaceContainer)
-        ) {
-            GraphCanvas(Modifier.matchParentSize(), points, scheme)
-            if (points.isEmpty()) {
-                StaticText(
-                    stringResource(R.string.graph_hint_empty),
-                    scheme.onSurfaceVariant, 13.sp,
-                    modifier = Modifier.align(Alignment.Center)
-                )
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-
-        // 最新数值 34sp 窄体等宽 + 单位 + 窗口与采样点数
-        Row(verticalAlignment = Alignment.Bottom) {
-            StaticText(
-                fmtGraph(latest),
-                scheme.onSurface, 34.sp, tabular = true, maxLines = 1,
-                modifier = Modifier.graphicsLayer { scaleX = 0.88f }
-            )
+            Spacer(Modifier.weight(1f))
+            SmallAction(stringResource(R.string.graph_save), onSave)
             Spacer(Modifier.width(6.dp))
-            StaticText(
-                graphUnit(selectedMetric, isMetric),
-                scheme.onSurfaceVariant, 14.sp, maxLines = 1,
-                modifier = Modifier.padding(bottom = 4.dp)
-            )
+            SmallAction(stringResource(R.string.graph_saved_list), onOpenSavedList)
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(12.dp))
+
+        // 按传感器实际有的轴/变量通道纵向列独立图表
+        val activeSpecs = GRAPH_CHANNELS.filter { spec ->
+            source.any { it.metric == spec.key && it.t in (tEnd - windowMs)..tEnd }
+        }
+        if (activeSpecs.isEmpty()) {
+            StaticText(
+                stringResource(R.string.graph_hint_empty),
+                scheme.onSurfaceVariant, 13.sp,
+                modifier = Modifier.padding(vertical = 48.dp)
+            )
+        } else {
+            activeSpecs.forEach { spec ->
+                ChannelChart(
+                    spec = spec,
+                    points = source,
+                    tEnd = tEnd,
+                    windowMs = windowMs,
+                    isMetric = isMetric,
+                    scheme = scheme
+                )
+                Spacer(Modifier.height(20.dp))
+            }
+        }
+    }
+}
+
+/** 单通道独立图表：自带 X/Y 刻度与单位、独立 min/max+12% padding 自适应、5×5 网格、2.5dp 折线 */
+@Composable
+private fun ChannelChart(
+    spec: ChannelSpec,
+    points: List<GraphPoint>,
+    tEnd: Long,
+    windowMs: Long,
+    isMetric: Boolean,
+    scheme: ColorScheme
+) {
+    val tMin = tEnd - windowMs
+    val series = points.filter { it.metric == spec.key && it.t in tMin..tEnd }.sortedBy { it.t }
+    val ys = series.map { it.v }
+    var yMin = ys.minOrNull() ?: 0f
+    var yMax = ys.maxOrNull() ?: 1f
+    if (yMax - yMin < 1e-3f) { yMin -= 1f; yMax += 1f }
+    val pad = (yMax - yMin) * 0.12f
+    yMin -= pad
+    yMax += pad
+    val unit = spec.unit(isMetric)
+    val yUnit = spec.yAxisUnit(isMetric)
+    val label = stringResource(spec.labelRes) + spec.axisSuffix
+
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            StaticText(label, scheme.onSurface, 15.sp, FontWeight.Medium, maxLines = 1)
+            Spacer(Modifier.width(6.dp))
+            StaticText(yUnit, scheme.onSurfaceVariant, 11.sp, maxLines = 1)
+            Spacer(Modifier.weight(1f))
+            StaticText(fmtGraph(ys.lastOrNull()), scheme.onSurface, 20.sp, tabular = true, maxLines = 1)
+            Spacer(Modifier.width(3.dp))
+            StaticText(unit, scheme.onSurfaceVariant, 11.sp, maxLines = 1, modifier = Modifier.padding(bottom = 2.dp))
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // Y 轴专属刻度（与 5 条横向网格对齐）
+            Column(
+                modifier = Modifier.width(52.dp).height(180.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                for (i in 0..4) {
+                    val tick = yMax - (yMax - yMin) * i / 4f
+                    StaticText(fmtGraph(tick), scheme.onSurfaceVariant, 9.sp, tabular = true, maxLines = 1)
+                }
+            }
+            Spacer(Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(180.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(scheme.surfaceContainer)
+            ) {
+                ChartCanvas(Modifier.matchParentSize(), series, tMin, windowMs, yMin, yMax, scheme)
+                if (series.isEmpty()) {
+                    StaticText(
+                        stringResource(R.string.graph_hint_empty),
+                        scheme.onSurfaceVariant, 11.sp,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(2.dp))
+        // X 轴时间刻度（与 5 条纵向网格对齐）
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 58.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            for (i in 0..4) {
+                StaticText("${windowMs * i / 4 / 1000}", scheme.onSurfaceVariant, 9.sp, tabular = true, maxLines = 1)
+            }
+        }
+        Spacer(Modifier.height(2.dp))
         StaticText(
-            stringResource(R.string.graph_window) + " · " + count + " " + stringResource(R.string.graph_samples),
-            scheme.onSurfaceVariant, 12.sp, tabular = true, maxLines = 1
+            stringResource(R.string.graph_time_axis) + " · " + series.size + " " + stringResource(R.string.graph_samples),
+            scheme.onSurfaceVariant, 10.sp, tabular = true, maxLines = 1
         )
     }
 }
 
-private fun fmtGraph(v: Float?): String =
-    if (v == null) "--" else String.format(java.util.Locale.US, "%.2f", v)
-
-/**
- * 单指标曲线：时间运算全程 Long / Double，避免 epoch 毫秒转 Float 精度塌缩。
- * Y 轴只按当前指标 min/max 加 12% padding 铺开，无渐变发光、无动画。
- */
+/** 单图 Canvas：全程 Long/Double 时间运算；5×5 网格 + 2.5dp primary 折线，无渐变发光、无动画 */
 @Composable
-private fun GraphCanvas(
+private fun ChartCanvas(
     modifier: Modifier,
     points: List<GraphPoint>,
+    tMin: Long,
+    windowMs: Long,
+    yMin: Float,
+    yMax: Float,
     scheme: ColorScheme
 ) {
     Canvas(modifier) {
-        val now = System.currentTimeMillis()
-        val tMin = now - GRAPH_WINDOW_MS
-        val ys = points.map { it.v }
-        var yMin = ys.minOrNull() ?: 0f
-        var yMax = ys.maxOrNull() ?: 1f
-        if (yMax - yMin < 1e-3f) { yMin -= 1f; yMax += 1f }
-        val pad = (yMax - yMin) * 0.12f
-        yMin -= pad
-        yMax += pad
         val ySpan = (yMax - yMin).toDouble()
-
         fun px(t: Long): Float =
-            (((t - tMin).toDouble() / GRAPH_WINDOW_MS.toDouble()).coerceIn(0.0, 1.0)).toFloat() * size.width
+            (((t - tMin).toDouble() / windowMs.toDouble()).coerceIn(0.0, 1.0)).toFloat() * size.width
         fun py(v: Float): Float =
             size.height - (((v.toDouble() - yMin.toDouble()) / ySpan).coerceIn(0.0, 1.0)).toFloat() * size.height
 
@@ -1850,6 +2033,89 @@ private fun GraphCanvas(
                 style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
             )
         }
+    }
+}
+
+/** 已保存记录列表：纯 Compose 半屏浮层，打开回看或删除私有目录 CSV */
+@Composable
+private fun SavedListSheet(
+    sessions: List<SavedSession>,
+    onOpen: (SavedSession) -> Unit,
+    onDelete: (SavedSession) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0x88000000))
+                .clickable(interactionSource = null, indication = null) { onDismiss() },
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.75f)
+                    .background(scheme.background)
+                    .navigationBarsPadding()
+                    .clickable(interactionSource = null, indication = null) { }
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
+            ) {
+                StaticText(
+                    stringResource(R.string.graph_saved_list),
+                    scheme.onSurface, 20.sp, FontWeight.Medium, maxLines = 1
+                )
+                Spacer(Modifier.height(12.dp))
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    if (sessions.isEmpty()) {
+                        StaticText(stringResource(R.string.graph_saved_empty), scheme.onSurfaceVariant, 13.sp)
+                    } else {
+                        sessions.forEach { item ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    StaticText(item.id, scheme.onSurface, 12.sp, maxLines = 1)
+                                    StaticText(
+                                        "${item.points.size} " + stringResource(R.string.graph_samples),
+                                        scheme.onSurfaceVariant, 11.sp, maxLines = 1
+                                    )
+                                }
+                                SmallAction(stringResource(R.string.graph_saved_open)) { onOpen(item) }
+                                Spacer(Modifier.width(6.dp))
+                                SmallAction(stringResource(R.string.graph_saved_delete)) { onDelete(item) }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(scheme.outlineVariant)
+                            )
+                            Spacer(Modifier.height(10.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(96.dp))
+                }
+                SmallAction(stringResource(R.string.action_done), onDismiss)
+            }
+        }
+    }
+}
+
+private fun fmtGraph(v: Float?): String =
+    if (v == null) "--" else String.format(java.util.Locale.US, "%.2f", v)
+
+@Composable
+private fun SmallAction(label: String, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        shape = CircleShape,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp)
+    ) {
+        StaticText(label, MaterialTheme.colorScheme.onPrimary, 12.sp, maxLines = 1)
     }
 }
 
