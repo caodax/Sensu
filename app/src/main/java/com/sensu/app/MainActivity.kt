@@ -78,6 +78,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -646,30 +648,38 @@ private data class ThemeSeed(val nameRes: Int, val lightScheme: ColorScheme, val
 
 /** 4 套彼此差异明显的 M3 双色配色：primary / primaryContainer / secondary / tertiary 全部随 seed 变化 */
 private val THEME_SEEDS = listOf(
-    // 0 紫蓝
+    // 0 紫蓝：M3 官方深色基准紫（与实时数值页参照稿一致）
     ThemeSeed(
         R.string.tint_violet_blue,
         lightColorScheme(
-            primary = Color(0xFF4A53D6), onPrimary = Color(0xFFFFFFFF),
-            primaryContainer = Color(0xFFE1E4FF), onPrimaryContainer = Color(0xFF141B80),
-            secondary = Color(0xFF555B75), onSecondary = Color(0xFFFFFFFF),
-            secondaryContainer = Color(0xFFDCE2F7), onSecondaryContainer = Color(0xFF131C31),
-            tertiary = Color(0xFF7A5368), tertiaryContainer = Color(0xFFFFD9E6),
-            background = Color(0xFFFFFFFF), onBackground = Color(0xFF1D1B20),
-            surface = Color(0xFFFFFFFF), onSurface = Color(0xFF1D1B20),
-            surfaceContainer = Color(0xFFF3F1FA), surfaceContainerHighest = Color(0xFFE5E1F0),
-            onSurfaceVariant = Color(0xFF49454F), outline = Color(0xFF79747E)
+            primary = Color(0xFF6750A4), onPrimary = Color(0xFFFFFFFF),
+            primaryContainer = Color(0xFFEADDFF), onPrimaryContainer = Color(0xFF21005D),
+            secondary = Color(0xFF625B71), onSecondary = Color(0xFFFFFFFF),
+            secondaryContainer = Color(0xFFE8DEF8), onSecondaryContainer = Color(0xFF1D192B),
+            tertiary = Color(0xFF7D5260), tertiaryContainer = Color(0xFFFFD8E4),
+            background = Color(0xFFFFFBFE), onBackground = Color(0xFF1C1B1F),
+            surface = Color(0xFFFFFBFE), onSurface = Color(0xFF1C1B1F),
+            surfaceContainer = Color(0xFFF3EFF5), surfaceContainerLow = Color(0xFFF7F2FA),
+            surfaceContainerHigh = Color(0xFFECE6F0), surfaceContainerHighest = Color(0xFFE6E0E9),
+            onSurfaceVariant = Color(0xFF49454F), outline = Color(0xFF79747E),
+            outlineVariant = Color(0xFFCAC4D0)
         ),
         darkColorScheme(
-            primary = Color(0xFF6470FF), onPrimary = Color(0xFFFFFFFF),
-            primaryContainer = Color(0xFF2D368A), onPrimaryContainer = Color(0xFFE1E4FF),
-            secondary = Color(0xFFB7C0DE), onSecondary = Color(0xFF232B3E),
-            secondaryContainer = Color(0xFF3A435A), onSecondaryContainer = Color(0xFFDCE2F7),
-            tertiary = Color(0xFFE9B5CB), tertiaryContainer = Color(0xFF5B3345),
-            background = Color(0xFF15161A), onBackground = Color(0xFFE5E1E9),
-            surface = Color(0xFF15161A), onSurface = Color(0xFFE5E1E9),
-            surfaceContainer = Color(0xFF21232B), surfaceContainerHighest = Color(0xFF2D2F3A),
-            onSurfaceVariant = Color(0xFFB8B4C2), outline = Color(0xFF8E8A98)
+            primary = Color(0xFFD0BCFF), onPrimary = Color(0xFF381E72),
+            primaryContainer = Color(0xFF4F378B), onPrimaryContainer = Color(0xFFEADDFF),
+            secondary = Color(0xFFCCC2DC), onSecondary = Color(0xFF332D41),
+            secondaryContainer = Color(0xFF4A4458), onSecondaryContainer = Color(0xFFE8DEF8),
+            tertiary = Color(0xFFEFB8C8), onTertiary = Color(0xFF492532),
+            tertiaryContainer = Color(0xFF633B48), onTertiaryContainer = Color(0xFFFFD8E4),
+            background = Color(0xFF131318), onBackground = Color(0xFFE6E0E9),
+            surface = Color(0xFF131318), onSurface = Color(0xFFE6E0E9),
+            surfaceContainerLowest = Color(0xFF0E0E13),
+            surfaceContainerLow = Color(0xFF1D1B20),
+            surfaceContainer = Color(0xFF211F26),
+            surfaceContainerHigh = Color(0xFF2B2930),
+            surfaceContainerHighest = Color(0xFF36343B),
+            onSurfaceVariant = Color(0xFFCAC4D0), outline = Color(0xFF938F99),
+            outlineVariant = Color(0xFF49454F)
         )
     ),
     // 1 青绿
@@ -785,8 +795,11 @@ private fun appColorScheme(mode: ThemeMode, seedIndex: Int): ColorScheme {
         background = target.background, onBackground = target.onBackground,
         surface = target.surface, onSurface = target.onSurface,
         surfaceContainer = target.surfaceContainer,
+        surfaceContainerLow = target.surfaceContainerLow,
+        surfaceContainerHigh = target.surfaceContainerHigh,
         surfaceContainerHighest = target.surfaceContainerHighest,
-        onSurfaceVariant = target.onSurfaceVariant, outline = target.outline
+        onSurfaceVariant = target.onSurfaceVariant,
+        outline = target.outline, outlineVariant = target.outlineVariant
     )
 }
 
@@ -810,6 +823,14 @@ private fun localizeValue(value: String): String {
     }
 }
 
+/** 实时读数卡片数据：值、单位与详情浮层索引 */
+private data class ValueCardData(
+    val iconRes: Int,
+    val labelRes: Int,
+    val metric: StaticMetric,
+    val entryIndex: Int
+)
+
 /** 静态文本：使用 MaterialTheme 的排版与配色，无动画、无涟漪 */
 @Composable
 private fun StaticText(
@@ -819,6 +840,7 @@ private fun StaticText(
     fontWeight: FontWeight = FontWeight.Normal,
     tabular: Boolean = false,
     maxLines: Int = Int.MAX_VALUE,
+    letterSpacing: TextUnit = TextUnit.Unspecified,
     modifier: Modifier = Modifier
 ) {
     BasicText(
@@ -830,10 +852,12 @@ private fun StaticText(
             fontSize = fontSize,
             fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
             fontWeight = fontWeight,
-            fontFeatureSettings = if (tabular) "'tnum'" else null
+            fontFeatureSettings = if (tabular) "'tnum'" else null,
+            letterSpacing = letterSpacing
         )
     )
 }
+
 
 /** 崩溃捕获页：仅在上次启动异常退出时出现，全屏静态显示堆栈 */
 @Composable
@@ -968,31 +992,81 @@ private fun SensorReadoutStaticScreen(
     val deletedToast = stringResource(R.string.graph_deleted_toast)
     val saveFailedToast = stringResource(R.string.graph_save_failed)
 
+    // 六项实时读数：温度整项删除，气压补位（无气压硬件时用加速度 X 补位）
+    val heroAccel = shownReadout.complications.getOrNull(0)
+    val pressureHpa = shownReadout.rawChannels["pressure_hpa"]
+    val accelX = shownReadout.rawChannels["accel_x"]
+    val rawPressure = StaticMetric(
+        value = if (pressureHpa != null) fmtGraph(pressureHpa) else fmtGraph(accelX),
+        unit = if (pressureHpa != null) "hPa" else "m/s²",
+        label = if (pressureHpa != null) "气压" else "加速度 X",
+        raw = if (pressureHpa != null) "原始气压 ${fmtGraph(pressureHpa)} hPa" else "加速度 X ${fmtGraph(accelX)} m/s²",
+        iconRes = if (pressureHpa != null) R.drawable.ic_altitude else R.drawable.ic_accel
+    )
+    val valueCards = listOf(
+        ValueCardData(
+            iconRes = R.drawable.ic_accel, labelRes = R.string.name_accel,
+            metric = heroAccel ?: StaticMetric("--", "", "加速度", "--", R.drawable.ic_accel), entryIndex = 1
+        ),
+        ValueCardData(
+            iconRes = rawPressure.iconRes,
+            labelRes = if (pressureHpa != null) R.string.name_pressure else R.string.name_accel,
+            metric = rawPressure, entryIndex = 2
+        ),
+        ValueCardData(
+            iconRes = R.drawable.ic_altitude, labelRes = R.string.name_altitude,
+            metric = shownReadout.complications.getOrNull(2)
+                ?: StaticMetric("--", "", "海拔", "--", R.drawable.ic_altitude), entryIndex = 3
+        ),
+        ValueCardData(
+            iconRes = R.drawable.ic_light, labelRes = R.string.name_light,
+            metric = shownReadout.complications.getOrNull(3)
+                ?: StaticMetric("--", "", "光照", "--", R.drawable.ic_light), entryIndex = 4
+        ),
+        ValueCardData(
+            iconRes = R.drawable.ic_proximity, labelRes = R.string.name_proximity,
+            metric = shownReadout.complications.getOrNull(4)
+                ?: StaticMetric("--", "", "接近", "--", R.drawable.ic_proximity), entryIndex = 5
+        ),
+        ValueCardData(
+            iconRes = R.drawable.ic_compass, labelRes = R.string.name_direction,
+            metric = shownReadout.complications.getOrNull(5)
+                ?: StaticMetric("--", "", "方向", "--", R.drawable.ic_compass), entryIndex = 6
+        )
+    )
+    val shownCards = valueCards.filterIndexed { idx, _ -> visibleFlags.getOrElse(idx) { true } }
+    val gpsFixed = shownReadout.speed.value.matches(Regex("^[+-]?\\d+(\\.\\d+)?$"))
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(scheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // 顶部小标题栏：左侧 Sensu + 副标题「感知细微」，右侧带 M3 ripple 的齿轮 IconButton
+        // M3 Small Top App Bar 64dp：Sensu 22sp + 11sp 拉开字距副标题 + 40dp 设置 IconButton
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp),
+                .height(64.dp)
+                .padding(start = 24.dp, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
-                StaticText(stringResource(R.string.brand_name), scheme.onSurface, 24.sp, FontWeight.Medium)
-                StaticText(stringResource(R.string.brand_subtitle), scheme.onSurfaceVariant, 12.sp)
+                StaticText(stringResource(R.string.brand_name), scheme.onSurface, 22.sp, FontWeight.Normal)
+                StaticText(
+                    stringResource(R.string.brand_subtitle),
+                    scheme.onSurfaceVariant, 11.sp,
+                    letterSpacing = 1.sp,
+                    modifier = Modifier.padding(top = 1.dp)
+                )
             }
             Spacer(Modifier.weight(1f))
             IconButton(
                 onClick = { settingsOpen = true },
-                modifier = Modifier.size(48.dp)
+                modifier = Modifier.size(40.dp)
             ) {
                 Image(
                     painter = painterResource(R.drawable.ic_settings),
@@ -1003,128 +1077,155 @@ private fun SensorReadoutStaticScreen(
             }
         }
 
-        // phyphox 式双标签：实时数值 / 实时曲线（带文字，一眼可见）
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        // M3 Primary Tabs 48dp + 1dp outlineVariant 分隔线 + 3dp 上圆角指示器
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth().height(48.dp)) {
             listOf(R.string.tab_values, R.string.tab_graph).forEachIndexed { idx, labelRes ->
                 val active = viewMode == idx
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .fillMaxHeight()
                         .clickable(interactionSource = null, indication = null) { viewMode = idx },
                     contentAlignment = Alignment.BottomCenter
                 ) {
-                    Column(
-                        modifier = Modifier.fillMaxHeight(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        StaticText(
-                            stringResource(labelRes),
-                            if (active) scheme.primary else scheme.onSurfaceVariant,
-                            14.sp,
-                            FontWeight.Medium,
-                            maxLines = 1
-                        )
-                    }
+                    StaticText(
+                        stringResource(labelRes),
+                        if (active) scheme.primary else scheme.onSurfaceVariant,
+                        14.sp, FontWeight.Medium, maxLines = 1,
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    )
                     if (active) {
                         Box(
                             modifier = Modifier
-                                .width(36.dp)
+                                .width(52.dp)
                                 .height(3.dp)
-                                .clip(CircleShape)
+                                .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
                                 .background(scheme.primary)
+                                .align(Alignment.BottomCenter)
                         )
                     }
                 }
             }
         }
-
-        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(scheme.outlineVariant))
 
         if (viewMode == 0) {
-        // 主表盘：纤细底环 + 亮蓝紫进度弧、极淡内圆盘、巨大窄体数字
-        Box(
-            modifier = Modifier
-                .size(248.dp)
-                .clip(CircleShape)
-                .clickable(interactionSource = null, indication = null) { detailIndex = 0 },
-            contentAlignment = Alignment.Center
-        ) {
-            Canvas(Modifier.matchParentSize()) {
-                val radius = size.minDimension / 2f - 3.dp.toPx()
-                // 内圆盘：极淡表面角色，不像灰饼，也不与背景完全平
-                drawCircle(
-                    color = scheme.surfaceContainer,
-                    radius = radius - 4.dp.toPx()
-                )
-                val stroke = Stroke(width = 4.5.dp.toPx(), cap = StrokeCap.Round)
-                drawArc(
-                    color = scheme.primary.copy(alpha = 0.3f),
-                    startAngle = 0f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    style = stroke
-                )
-                if (shownReadout.speedProgress > 0f) {
-                    drawArc(
-                        color = scheme.primary,
-                        startAngle = -90f,
-                        sweepAngle = 360f * shownReadout.speedProgress,
-                        useCenter = false,
-                        style = stroke
-                    )
-                }
-            }
+            // 主状态区 Filled Card：左右 16dp、16dp 圆角、surfaceContainerHigh 底
+            Spacer(Modifier.height(16.dp))
             Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(horizontal = 14.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(scheme.surfaceContainerHigh)
+                    .clickable(interactionSource = null, indication = null) { detailIndex = 1 }
+                    .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 16.dp)
             ) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    StaticText(
-                        text = localizeValue(shownReadout.speed.value),
-                        color = scheme.onSurface,
-                        fontSize = 84.sp,
-                        tabular = true,
-                        maxLines = 1,
-                        modifier = Modifier.graphicsLayer { scaleX = 0.82f }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_accel),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        colorFilter = ColorFilter.tint(scheme.primary)
                     )
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(8.dp))
                     StaticText(
-                        shownReadout.speed.unit,
-                        scheme.onSurface,
-                        18.sp,
-                        maxLines = 1,
-                        modifier = Modifier.padding(bottom = 8.dp)
+                        stringResource(R.string.hero_kicker),
+                        scheme.onSurfaceVariant, 12.sp, FontWeight.Medium,
+                        letterSpacing = 0.5.sp, maxLines = 1
                     )
                 }
                 Spacer(Modifier.height(6.dp))
-                StaticText(stringResource(R.string.dial_caption_short), scheme.onSurfaceVariant, 12.sp, maxLines = 1)
+                val heroValue = localizeValue(heroAccel?.value ?: "--")
+                val heroUnit = heroAccel?.unit.orEmpty()
+                Row(verticalAlignment = Alignment.Bottom) {
+                    StaticText(
+                        heroValue, scheme.onSurface, 40.sp, FontWeight.Normal,
+                        tabular = true, maxLines = 1, letterSpacing = (-1).sp
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    StaticText(
+                        heroUnit, scheme.primary, 14.sp, FontWeight.Medium,
+                        maxLines = 1, modifier = Modifier.padding(bottom = 4.dp)
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(scheme.outlineVariant))
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StaticText(
+                        stringResource(if (isPaused) R.string.hero_paused else R.string.hero_live),
+                        scheme.onSurfaceVariant, 12.sp, maxLines = 1
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Row(
+                        modifier = Modifier
+                            .height(32.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .border(1.dp, scheme.outline, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_speed),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            colorFilter = ColorFilter.tint(scheme.onSurfaceVariant)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        StaticText(
+                            stringResource(if (gpsFixed) R.string.chip_gps_fixed else R.string.chip_gps_unfixed),
+                            scheme.onSurfaceVariant, 12.sp, FontWeight.Medium, maxLines = 1
+                        )
+                    }
+                }
             }
-        }
 
-        Spacer(Modifier.height(24.dp))
-
-        // 2 列 3 行复杂功能：每项严格两行，标签对齐数值左缘
-        filtered.chunked(2).forEachIndexed { rowIndex, row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                row.forEach { item ->
-                    ComplicationCell(
-                        metric = item,
-                        azimuth = shownReadout.compassAzimuth,
-                        modifier = Modifier.weight(1f),
-                        onClick = { detailIndex = shownReadout.complications.indexOf(item) + 1 }
+            // 分区行：14sp/500「实时读数」+ 右两枚 40dp 标准 IconButton（单位、归零）
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 24.dp, end = 16.dp, top = 20.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StaticText(
+                    stringResource(R.string.section_readings),
+                    scheme.onSurface, 14.sp, FontWeight.Medium, maxLines = 1
+                )
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = onToggleUnit, modifier = Modifier.size(40.dp)) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_unit),
+                        contentDescription = stringResource(R.string.action_unit),
+                        modifier = Modifier.size(24.dp),
+                        colorFilter = ColorFilter.tint(scheme.onSurfaceVariant)
+                    )
+                }
+                IconButton(onClick = onToggleZero, modifier = Modifier.size(40.dp)) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_zero),
+                        contentDescription = stringResource(R.string.action_reset_altitude),
+                        modifier = Modifier.size(24.dp),
+                        colorFilter = ColorFilter.tint(scheme.onSurfaceVariant)
                     )
                 }
             }
-            Spacer(Modifier.height(if (rowIndex < 2) 20.dp else 0.dp))
-        }
 
+            // 六项 M3 Filled Card 网格：2 列、12dp gap、16dp 圆角、surfaceContainerLow、minHeight 96dp
+            shownCards.chunked(2).forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    row.forEach { card ->
+                        Box(Modifier.weight(1f)) {
+                            M3ValueCard(card, scheme) { detailIndex = card.entryIndex }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
         } else {
             GraphScreen(
                 history = history,
@@ -1150,27 +1251,17 @@ private fun SensorReadoutStaticScreen(
             )
         }
 
+        // 底部 88dp 居中正圆 Large FAB：primaryContainer + onPrimaryContainer 30dp 图标 + elevation 3
         Spacer(Modifier.height(32.dp))
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            StaticIconButton(R.drawable.ic_unit, stringResource(R.string.action_unit), onToggleUnit)
-            StaticIconButton(R.drawable.ic_zero, stringResource(R.string.action_reset_altitude), onToggleZero)
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        val buttonBg = if (isPaused) scheme.surfaceContainerHighest else scheme.primary
-        val buttonFg = if (isPaused) scheme.onSurface else scheme.onPrimary
         Box(
             modifier = Modifier
                 .size(88.dp)
+                .shadow(
+                    elevation = 3.dp, shape = CircleShape,
+                    ambientColor = Color(0x38000000), spotColor = Color(0x40000000)
+                )
                 .clip(CircleShape)
-                .background(buttonBg)
+                .background(if (isPaused) scheme.surfaceContainerHighest else scheme.primaryContainer)
                 .clickable(interactionSource = null, indication = null, onClick = onTogglePause),
             contentAlignment = Alignment.Center
         ) {
@@ -1178,36 +1269,22 @@ private fun SensorReadoutStaticScreen(
                 painter = painterResource(if (isPaused) R.drawable.ic_play else R.drawable.ic_pause),
                 contentDescription = stringResource(if (isPaused) R.string.action_resume else R.string.action_pause),
                 modifier = Modifier.size(30.dp),
-                colorFilter = ColorFilter.tint(buttonFg)
+                colorFilter = ColorFilter.tint(
+                    if (isPaused) scheme.onSurface else scheme.onPrimaryContainer
+                )
             )
         }
+        Spacer(Modifier.height(28.dp))
     }
 
-    // 已保存记录浮层：回看 / 删除，纯 Compose Dialog（不碰 Manifest 与权限）
-    if (savedListOpen) {
-        SavedListSheet(
-            sessions = savedFiles,
-            onOpen = { item ->
-                replay = item
-                savedListOpen = false
-                viewMode = 1
-            },
-            onDelete = { item ->
-                deleteSavedSession(context, item)
-                savedFiles = loadSavedSessions(context)
-                Toast.makeText(context, deletedToast, Toast.LENGTH_SHORT).show()
-            },
-            onDismiss = { savedListOpen = false }
-        )
-    }
-
-    // 详情浮层
+    // 详情浮层：按新的六项读数索引映射（1=加速度 2=气压 3=海拔 4=光照 5=接近 6=方向）
     detailIndex?.let { index ->
-        val target = if (index == 0) shownReadout.speed else shownReadout.complications.getOrNull(index - 1) ?: shownReadout.speed
+        val card = valueCards.firstOrNull { it.entryIndex == index }
         DetailSheet(
-            metric = target,
+            metric = card?.metric ?: shownReadout.speed,
             entry = detailEntries.getOrNull(index).orEmpty(),
-            iconRes = if (index == 0) R.drawable.ic_speed else target.iconRes,
+            iconRes = card?.iconRes ?: R.drawable.ic_speed,
+            labelRes = card?.labelRes ?: R.string.name_speed,
             onDismiss = { detailIndex = null }
         )
     }
@@ -1264,20 +1341,12 @@ private fun ComplicationCell(
     onClick: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
+    val labelRes = R.string.name_accel
     val valueText = localizeValue(metric.value)
     val isPlaceholder = valueText == stringResource(R.string.ui_not_supported) ||
         valueText == stringResource(R.string.dial_no_permission) ||
         valueText == stringResource(R.string.dial_waiting_gps) ||
         valueText == stringResource(R.string.dial_gps_unavailable)
-    val labelRes = when (metric.iconRes) {
-        R.drawable.ic_accel -> R.string.name_accel
-        R.drawable.ic_temperature -> R.string.name_temp
-        R.drawable.ic_altitude -> R.string.name_altitude
-        R.drawable.ic_light -> R.string.name_light
-        R.drawable.ic_proximity -> R.string.name_proximity
-        R.drawable.ic_compass -> R.string.name_direction
-        else -> R.string.name_speed
-    }
     val isDirection = metric.iconRes == R.drawable.ic_compass
     val shortUnit = if (isDirection) Regex("\\d+°").find(metric.unit)?.value.orEmpty() else metric.unit
 
@@ -1500,7 +1569,7 @@ private fun SettingsSheet(
             SheetDivider()
             SheetGroupTitle(stringResource(R.string.group_complications))
             val labels = listOf(
-                R.string.name_accel, R.string.name_temp, R.string.name_altitude,
+                R.string.name_accel, R.string.name_pressure, R.string.name_altitude,
                 R.string.name_light, R.string.name_proximity, R.string.name_direction
             )
             labels.forEachIndexed { idx, res ->
@@ -1618,6 +1687,7 @@ private fun DetailSheet(
     metric: StaticMetric,
     entry: String,
     iconRes: Int,
+    labelRes: Int,
     onDismiss: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -1681,6 +1751,56 @@ private fun DetailSheet(
     }
 }
 
+@Composable
+private fun M3ValueCard(
+    card: ValueCardData,
+    scheme: ColorScheme,
+    onClick: () -> Unit
+) {
+    val value = localizeValue(card.metric.value)
+    val isWord = !value.matches(Regex("^[+\\-]?\\d+(\\.\\d+)?$"))
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 96.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(scheme.surfaceContainerLow)
+            .clickable(interactionSource = null, indication = null, onClick = onClick)
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 15.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Image(
+                painter = painterResource(card.iconRes),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                colorFilter = ColorFilter.tint(scheme.onSurfaceVariant)
+            )
+            Spacer(Modifier.width(7.dp))
+            StaticText(
+                stringResource(card.labelRes),
+                scheme.onSurfaceVariant, 12.sp, FontWeight.Medium,
+                letterSpacing = 0.5.sp, maxLines = 1
+            )
+        }
+        Row(verticalAlignment = Alignment.Bottom) {
+            StaticText(
+                value, scheme.onSurface, if (isWord) 22.sp else 24.sp,
+                FontWeight.Normal, tabular = !isWord,
+                letterSpacing = if (isWord) TextUnit.Unspecified else (-0.5).sp,
+                maxLines = 1
+            )
+            if (card.metric.unit.isNotEmpty()) {
+                Spacer(Modifier.width(5.dp))
+                StaticText(
+                    card.metric.unit, scheme.onSurfaceVariant, 12.sp,
+                    maxLines = 1, modifier = Modifier.padding(bottom = 2.dp)
+                )
+            }
+        }
+    }
+}
+
 /**
  * 采样点：t 毫秒时间戳、metric/channel 通道键、v 数值。
  * 与主页读数同源，经 LaunchedEffect(shownReadout) 追加，裁剪 now-120_000。
@@ -1721,7 +1841,6 @@ private val CH_ACCEL = ChannelSpec("accel", R.string.name_accel, "km/h/s", "m/s�
 private val CH_ACCEL_X = ChannelSpec("accel_x", R.string.name_accel, "m/s²", "m/s²", " X")
 private val CH_ACCEL_Y = ChannelSpec("accel_y", R.string.name_accel, "m/s²", "m/s²", " Y")
 private val CH_ACCEL_Z = ChannelSpec("accel_z", R.string.name_accel, "m/s²", "m/s²", " Z")
-private val CH_TEMP = ChannelSpec("temp", R.string.name_temp, "°C", "°F")
 private val CH_ALTITUDE = ChannelSpec("altitude", R.string.name_altitude, "m", "ft")
 private val CH_LIGHT = ChannelSpec("light", R.string.name_light, "lx", "lx")
 private val CH_PROXIMITY = ChannelSpec("proximity", R.string.name_proximity, "cm", "cm")
@@ -1735,7 +1854,6 @@ private val CH_GPS = ChannelSpec("gps_ms", R.string.graph_channel_gps, "m/s", "m
 private val SENSOR_PAGES = listOf(
     SensorPage("speed", R.string.name_speed, listOf(CH_SPEED)),
     SensorPage("accel", R.string.name_accel, listOf(CH_ACCEL, CH_ACCEL_X, CH_ACCEL_Y, CH_ACCEL_Z)),
-    SensorPage("temp", R.string.name_temp, listOf(CH_TEMP)),
     SensorPage("altitude", R.string.name_altitude, listOf(CH_ALTITUDE)),
     SensorPage("light", R.string.name_light, listOf(CH_LIGHT)),
     SensorPage("proximity", R.string.name_proximity, listOf(CH_PROXIMITY)),
@@ -1757,7 +1875,6 @@ private fun extractGraphPoints(nowMs: Long, r: StaticReadout): List<GraphPoint> 
     }
     add("speed", r.speed.value)
     r.complications.getOrNull(0)?.let { add("accel", it.value) }
-    r.complications.getOrNull(1)?.let { add("temp", it.value) }
     r.complications.getOrNull(2)?.let { add("altitude", it.value) }
     r.complications.getOrNull(3)?.let { add("light", it.value) }
     r.complications.getOrNull(4)?.let { add("proximity", it.raw) }

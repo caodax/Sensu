@@ -116,15 +116,18 @@
     <string name="setting_zeroed">Zeroed</string>
     <string name="setting_limitations">Data notes &amp; known limitations</string>
 
-    <string-array name="metric_detail_texts">
-        <item>Speed\nYour phone uses GPS satellites to calculate how fast you are moving; the big number on screen is that value. Without location permission or a satellite fix it only shows a waiting message, and acceleration is never used to fake speed.\nRaw reading: %1$s\nSource: Location.speed (GPS, in m/s), multiplied by 3.6 for km/h.\nAccuracy &amp; limits: about ±0.5 m/s outdoors with a clear sky; indoors, between tall buildings, in tunnels or while stationary it may drift, and some devices lock to 0 when still.</item>
+    <string-array name="metric_detail_texts">        <item>Speed\nYour phone uses GPS satellites to calculate how fast you are moving; the big number on screen is that value. Without location permission or a satellite fix it only shows a waiting message, and acceleration is never used to fake speed.\nRaw reading: %1$s\nSource: Location.speed (GPS, in m/s), multiplied by 3.6 for km/h.\nAccuracy &amp; limits: about ±0.5 m/s outdoors with a clear sky; indoors, between tall buildings, in tunnels or while stationary it may drift, and some devices lock to 0 when still.</item>
         <item>Acceleration\nHow quickly the phone\'s velocity is changing. Net acceleration after removing gravity is larger when shaking or braking/accelerating. It is only an estimate, not real speed.\nRaw reading: %1$s\nFormula: magnitude = √(x²+y²+z²); net = |magnitude − 9.80665 m/s²|; speed change ≈ net × 3.6 km/h/s.\nAccuracy &amp; limits: hand shake and arm swing create large readings; integrating acceleration cannot produce reliable speed; sensor accuracy varies by device.</item>
-        <item>Temperature\nReads the ambient temperature sensor near the phone body in Celsius. It reflects the phone\'s surroundings, not outdoor or room air temperature.\nRaw reading: %1$s\nSource: TYPE_AMBIENT_TEMPERATURE (not battery temperature, and not the deprecated TYPE_TEMPERATURE); Fahrenheit = °C × 9/5 + 32.\nAccuracy &amp; limits: most phones lack this hardware and show \"Ambient temperature sensor not available\"; even when present, motherboard heat, grip and sunlight can cause errors of several degrees.</item>
+        <item>Pressure
+Reads atmospheric pressure from the barometer and derives altitude above sea level; weather changes affect the reading directly.
+Raw reading: %1$s
+Source: TYPE_PRESSURE (hPa); altitude = 44330 × (1 − (p / 1013.25)^(1/5.255)), same as SensorManager.getAltitude(1013.25f, p).
+Accuracy &amp; limits: many phones lack a barometer, in which case acceleration X fills this slot; when present, weather changes can cause errors of several meters.</item>
         <item>Altitude\nUses the fact that air pressure drops with height to estimate altitude above sea level; after zeroing it shows relative elevation change.\nRaw reading: %1$s\nFormula: h = 44330 × (1 − (p / 1013.25)^(1/5.255)), same as SensorManager.getAltitude(1013.25f, p); after zeroing it displays current height − baseline.\nAccuracy &amp; limits: weather changes affect pressure, causing errors of several meters or more; 1 m of height corresponds to only about 0.12 hPa.</item>
         <item>Light\nIlluminance measured by the front light sensor, in lux (lx); higher means brighter.\nRaw reading: %1$s\nSource: TYPE_LIGHT, used directly in lx; unaffected by metric/imperial switching.\nAccuracy &amp; limits: affected by occlusion, coverage, screen protectors and sensor placement; calibration varies widely, so it is only useful for relative brightness comparisons.</item>
         <item>Proximity\nTells whether an object is close to the screen, typically used to turn the screen off during calls; shown here as Near / Far.\nRaw reading: %1$s\nSource: TYPE_PROXIMITY in cm; Near when the value is below the sensor\'s maximum range, otherwise Far.\nAccuracy &amp; limits: most phones report only 0 cm or the maximum range, not precise distance; some full-screen phones lack a dedicated sensor and show \"Not supported\".</item>
         <item>Direction\nCombines the magnetometer and accelerometer to compute compass azimuth and show a cardinal direction plus a bearing angle.\nRaw reading: %1$s\nFormula: SensorManager.getRotationMatrix + getOrientation gives azimuth (0–360°, 0° = north); eight cardinal sectors plus quadrant bearing.\nAccuracy &amp; limits: magnets, speakers, metal cases and car bodies severely disturb the magnetometer; figure-eight calibration is recommended, and readings may jitter when held vertically or flat.</item>
-    </string-array>
+</string-array>
 
     <string-array name="limitation_items">
         <item>Acceleration cannot yield real speed: integration accumulates error quickly, so speed comes only from GPS Location.speed.</item>
@@ -153,4 +156,11 @@
     <string name="graph_back_live">Back to live</string>
     <string name="graph_record_count">%1$d points recorded</string>
     <string name="graph_units_s">s</string>
+    <string name="hero_kicker">Primary · Acceleration</string>
+    <string name="hero_live">Sampling live</string>
+    <string name="hero_paused">Paused</string>
+    <string name="chip_gps_fixed">GPS fixed · ±0.5 m/s</string>
+    <string name="chip_gps_unfixed">GPS not fixed · ±0.5 m/s</string>
+    <string name="section_readings">Live readings</string>
+    <string name="name_pressure">Pressure</string>
 </resources>

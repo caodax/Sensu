@@ -121,15 +121,18 @@
     <string name="setting_limitations">数据说明与已知限制</string>
 
     <!-- 7 项单项详情：每行依次为「名称 / 人话解释 / 原始读数模板 / 公式或来源 / 精度与限制」，共 7 条 -->
-    <string-array name="metric_detail_texts">
-        <item>车速\n手机通过 GPS 卫星定位算出你此刻移动有多快，屏幕上的大数字就是它。没有定位权限或搜不到卫星时只显示等待状态，绝不拿加速度冒充车速。\n原始读数：%1$s\n数据来源：Location.speed（GPS 定位，单位 m/s），乘以 3.6 换算为 km/h。\n精度与限制：开阔室外环境约 ±0.5 m/s；室内、高楼间、隧道或静止时漂移较明显，部分机型静止时会固定显示 0。</item>
+    <string-array name="metric_detail_texts">        <item>车速\n手机通过 GPS 卫星定位算出你此刻移动有多快，屏幕上的大数字就是它。没有定位权限或搜不到卫星时只显示等待状态，绝不拿加速度冒充车速。\n原始读数：%1$s\n数据来源：Location.speed（GPS 定位，单位 m/s），乘以 3.6 换算为 km/h。\n精度与限制：开阔室外环境约 ±0.5 m/s；室内、高楼间、隧道或静止时漂移较明显，部分机型静止时会固定显示 0。</item>
         <item>加速度\n表示手机此刻速度变化的快慢，扣掉重力后的净加速度越大，说明晃动或加减速越明显。它只是估算，不是真实车速。\n原始读数：%1$s\n换算公式：合加速度 = √(x²+y²+z²)；净加速度 = |合加速度 − 9.80665 m/s²|；每秒速度变化约 = 净加速度 × 3.6 km/h/s。\n精度与限制：手持抖动、走路摆臂都会造成很大读数，无法直接积分得到可靠车速；传感器精度会随机型变化。</item>
-        <item>温度\n读取手机机身附近环境温度传感器给出的摄氏度，只反映手机周围，不等于室内外真实气温。\n原始读数：%1$s\n数据来源：TYPE_AMBIENT_TEMPERATURE（非电池温度，也未使用已废弃的 TYPE_TEMPERATURE）；英制显示按 °F = °C × 9/5 + 32 换算。\n精度与限制：多数手机没有该硬件，会显示「本机不支持环境温度」；即使有，也会受主板发热、握持与阳光直射影响，误差常达数摄氏度。</item>
+        <item>气压
+读取手机气压传感器给出的大气压，并据此换算相对海平面的高度；天气变化会直接影响读数。
+原始读数：%1$s
+数据来源：TYPE_PRESSURE（hPa）；海拔按 h = 44330 × (1 − (p / 1013.25)^(1/5.255)) 换算，对应 SensorManager.getAltitude(1013.25f, p)。
+精度与限制：多数手机没有气压硬件，此项会用加速度 X 补位；有气压时受天气影响，误差可达数米。</item>
         <item>海拔\n利用大气压随高度升高而降低的规律，估算你相对海平面的高度；归零后显示相对当前位置的升降。\n原始读数：%1$s\n换算公式：h = 44330 × (1 − (p / 1013.25)^(1/5.255))，对应 SensorManager.getAltitude(1013.25f, p)；归零后显示「当前高度 − 归零基准」。\n精度与限制：受天气、气压变化影响，误差可达数米甚至更多；1 米高度约对应 0.12 hPa，气压微小波动就会反映到读数上。</item>
         <item>光照\n表示手机正面光传感器感受到的照度，lux（勒克斯）越亮数值越大。\n原始读数：%1$s\n数据来源：TYPE_LIGHT，直接使用传感器给出的 lx 数值，不随公制/英制切换改变。\n精度与限制：数值受遮挡、贴脸、保护膜与传感器安装位置影响；不同机型标定差异较大，只适合比较明暗变化，不是专业照度计。</item>
         <item>接近\n判断前方是否有物体贴近手机屏幕，通常打电话时用来自动熄屏；这里把贴近与远离直接显示出来。\n原始读数：%1$s\n数据来源：TYPE_PROXIMITY，单位 cm；当读数小于传感器最大量程时判为「贴近」，否则判为「远离」。\n精度与限制：多数机型只给出 0 cm 与量程值两档，并非精确测距；部分全面屏手机没有独立接近传感器，会显示「本机不支持」。</item>
         <item>方向\n用磁力计与加速度计共同算出手机顶端朝向的方位角，并显示汉字方向与「北偏东 xx°」这类角度描述。\n原始读数：%1$s\n换算公式：SensorManager.getRotationMatrix + getOrientation 得到 azimuth（0–360°，0° 为北）；按八个方位分段显示汉字，并给出对应象限的偏角。\n精度与限制：强磁铁、音箱、金属外壳、车内金属都会严重干扰磁力计，需画「8」字校准；竖直握持或平放时角度也可能抖动。</item>
-    </string-array>
+</string-array>
 
     <!-- 数据说明与已知限制弹窗（只读） -->
     <string-array name="limitation_items">
@@ -159,4 +162,11 @@
     <string name="graph_back_live">返回实时</string>
     <string name="graph_record_count">已记录 %1$d 点</string>
     <string name="graph_units_s">s</string>
+    <string name="hero_kicker">主读数 · 加速度</string>
+    <string name="hero_live">实时采样中</string>
+    <string name="hero_paused">已暂停</string>
+    <string name="chip_gps_fixed">GPS 已定位 · ±0.5 m/s</string>
+    <string name="chip_gps_unfixed">GPS 未定位 · ±0.5 m/s</string>
+    <string name="section_readings">实时读数</string>
+    <string name="name_pressure">气压</string>
 </resources>
