@@ -9,7 +9,7 @@
 Speed · Acceleration · Temperature · Altitude · Light · Proximity · Direction
 
 [![Build APK](https://github.com/caodax/Sensu/actions/workflows/build-apk.yml/badge.svg)](https://github.com/caodax/Sensu/actions/workflows/build-apk.yml)
-[![Release](https://img.shields.io/badge/APK-v1.3-5865F2)](https://github.com/caodax/Sensu/releases/latest)
+[![Release](https://img.shields.io/badge/APK-v1.4-5865F2)](https://github.com/caodax/Sensu/releases/latest)
 ![Platform](https://img.shields.io/badge/Android-8.0%2B-3DDC84)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF)
 ![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4)
@@ -39,9 +39,9 @@ Speed · Acceleration · Temperature · Altitude · Light · Proximity · Direct
 | 🎨 深色/浅色/跟随系统 + 紫蓝/青绿/暖橙/石墨灰 4 套主题色（Android 12+ 动态取色叠加） | 🎨 Dark/light/system + 4 accent palettes (dynamic color on Android 12+) |
 | ⏯️ 暂停/继续、单位切换 km/h↔m/s、°C↔°F、m↔ft | ⏯️ Pause/resume, unit switching km/h↔m/s, °C↔°F, m↔ft |
 | 🔍 详情浮层：原始读数、换算公式、精度与限制说明 | 🔍 Detail sheet: raw readings, formulas, accuracy & limitations |
-| 📈 phyphox 式实时曲线：10/30/60/120 s 窗口、17 个通道、多通道叠加、加速度与磁力计三轴、暂停拖动回看、时间标记 | 📈 phyphox-style live graph: 10/30/60/120 s window, 17 channels, multi-channel overlay, accel & magnetometer XYZ, pause-and-pan history, marks |
-| 📊 逐通道实时统计：当前/最小/最大/平均/标准差/积分/斜率/采样数 + 重置统计与重置实验 | 📊 Per-channel live stats: now / min / max / avg / σ / integral / slope / samples + reset stats & reset experiment |
-| ⏱ 实验计时与 CSV 记录：开始/停止记录、打标记、导出 UTF-8 CSV、清空记录 | ⏱ Experiment timer & CSV logging: start/stop recording, mark, export UTF-8 CSV, clear records |
+| 📈 实时曲线：7 个互斥单选指标胶囊（车速/加速度/温度/海拔/光照/接近/方向）、60 s 单条 primary 折线、Y 轴按当前指标 min/max 自适应 | 📈 Live graph: 7 mutually exclusive metric chips, 60 s single primary line, Y axis auto-scaled to the selected metric |
+| 🔢 最新数值 + 单位 + 采样点数（与右上角计数同源） | 🔢 Latest value + unit + sample count (same source as the header counter) |
+| ⏱ 实验计时 + 88dp 大圆暂停按钮：暂停冻结采样、恢复继续 | ⏱ Experiment timer + 88dp round pause button: pause freezes sampling, resume continues |
 | ⏱️ 实验计时、开始/暂停/重置、记录并导出 CSV | ⏱️ Session timer, start/pause/reset, record & export CSV |
 | 🌐 中英双语 · 传感器缺失优雅降级「不支持」 | 🌐 Bilingual UI · graceful "Not supported" when hardware is missing |
 

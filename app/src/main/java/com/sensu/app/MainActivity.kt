@@ -82,10 +82,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
 import kotlin.math.max
-import kotlin.math.min
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -944,37 +941,22 @@ private fun SensorReadoutStaticScreen(
         if (visibleFlags.getOrElse(idx) { true }) item else null
     }
 
-    // phyphox 功能：多通道实时数据缓冲、统计、记录、标记与实验计时
+    // phyphox 规格：单选指标 → 单指标采样 → 单折线；暂停读数不变即停采，恢复续采
     var viewMode by remember { mutableIntStateOf(0) } // 0=实时数值 1=实时曲线
-    var graphChannel by remember { mutableStateOf("speed") }
-    val graphExtraChannels = remember { mutableStateListOf<String>() }
-    var graphWindowMs by remember { mutableLongStateOf(60_000L) }
-    var graphPanMs by remember { mutableLongStateOf(0L) }
+    var selectedMetric by remember { mutableIntStateOf(0) } // 0=车速 1=加速度 2=温度 3=海拔 4=光照 5=接近 6=方向
     val history = remember { mutableStateListOf<GraphPoint>() }
-    val records = remember { mutableStateListOf<GraphPoint>() }
-    val marks = remember { mutableStateListOf<Long>() }
-    var recording by remember { mutableStateOf(false) }
     var sessionStartMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var accumulatedMs by remember { mutableLongStateOf(0L) }
     LaunchedEffect(isPaused) {
         val now = System.currentTimeMillis()
-        if (isPaused) {
-            accumulatedMs += max(0L, now - sessionStartMs)
-        } else {
-            sessionStartMs = now
-            graphPanMs = 0L
-        }
+        if (isPaused) accumulatedMs += max(0L, now - sessionStartMs)
+        else sessionStartMs = now
     }
-    // 仅由读数快照变化驱动采样，无 delay、无循环刷新；暂停读数不变时曲线自然冻结
+    // 仅由读数快照变化驱动采样（无 delay、无循环刷新），与主页同源
     LaunchedEffect(shownReadout) {
         val now = System.currentTimeMillis()
-        val pts = extractGraphPoints(now, shownReadout)
-        history.addAll(pts)
-        if (recording) {
-            records.addAll(pts)
-            marks.forEach { m -> records.add(GraphPoint(m, "mark", 0f)) }
-        }
-        history.removeAll { it.t < now - 240_000L }
+        history.addAll(extractGraphPoints(now, shownReadout))
+        history.removeAll { it.t < now - 120_000L }
     }
     val elapsedMs = accumulatedMs + if (isPaused) 0L else max(0L, System.currentTimeMillis() - sessionStartMs)
 
@@ -1138,39 +1120,11 @@ private fun SensorReadoutStaticScreen(
         } else {
             GraphScreen(
                 history = history,
-                records = records,
-                marks = marks,
-                recording = recording,
                 isPaused = isPaused,
                 elapsedMs = elapsedMs,
-                selectedChannel = graphChannel,
-                extraChannels = graphExtraChannels,
-                windowMs = graphWindowMs,
-                panMs = graphPanMs,
-                onSelectChannel = { key ->
-                    graphChannel = key
-                    if (key == "accel_xyz" || key == "mag_xyz") graphExtraChannels.clear()
-                },
-                onToggleChannel = { key ->
-                    graphChannel = key
-                    if (key in graphExtraChannels) graphExtraChannels.remove(key)
-                    else graphExtraChannels.add(key)
-                },
-                onWindowMs = { graphWindowMs = it; graphPanMs = 0L },
-                onPanMs = { graphPanMs = it },
-                onResetStats = { history.clear() },
-                onResetExperiment = {
-                    history.clear()
-                    records.clear()
-                    marks.clear()
-                    accumulatedMs = 0L
-                    sessionStartMs = System.currentTimeMillis()
-                    graphPanMs = 0L
-                },
-                onToggleRecord = { recording = !recording },
-                onAddMark = { marks.add(System.currentTimeMillis()) },
-                onClearRecords = { records.clear(); marks.clear() },
-                onExportCsv = onExportCsv
+                selectedMetric = selectedMetric,
+                isMetric = metric,
+                onSelectMetric = { selectedMetric = it }
             )
         }
 
@@ -1192,26 +1146,18 @@ private fun SensorReadoutStaticScreen(
         val buttonFg = if (isPaused) scheme.onSurface else scheme.onPrimary
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp)
+                .size(88.dp)
                 .clip(CircleShape)
                 .background(buttonBg)
                 .clickable(interactionSource = null, indication = null, onClick = onTogglePause),
             contentAlignment = Alignment.Center
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painter = painterResource(if (isPaused) R.drawable.ic_play else R.drawable.ic_pause),
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                    colorFilter = ColorFilter.tint(buttonFg)
-                )
-                Spacer(Modifier.width(12.dp))
-                StaticText(
-                    stringResource(if (isPaused) R.string.action_resume else R.string.action_pause),
-                    buttonFg, 20.sp, FontWeight.Medium
-                )
-            }
+            Image(
+                painter = painterResource(if (isPaused) R.drawable.ic_play else R.drawable.ic_pause),
+                contentDescription = stringResource(if (isPaused) R.string.action_resume else R.string.action_pause),
+                modifier = Modifier.size(30.dp),
+                colorFilter = ColorFilter.tint(buttonFg)
+            )
         }
     }
 
@@ -1695,261 +1641,134 @@ private fun DetailSheet(
     }
 }
 
-/** phyphox 式采样点：t 为毫秒时间戳，metric 为通道键，v 为数值 */
-private data class GraphPoint(val t: Long, val metric: String, val v: Float)
+/** phyphox 规格采样点：t 毫秒时间戳、metric 指标序号(0..6)、v 数值 */
+private data class GraphPoint(val t: Long, val metric: Int, val v: Float)
 
-private const val GRAPH_HISTORY_MS = 240_000L
+/** 绘图时间窗固定 60 s；X 轴映射 x = (t - tMin) / GRAPH_WINDOW_MS */
+private const val GRAPH_WINDOW_MS = 60_000L
 
-/** 全部可用通道：7 个换算读数 + 加速度/磁力计三轴 + 原始气压与 GPS 速度 */
-private val GRAPH_CHANNELS = listOf(
-    "speed" to R.string.name_speed,
-    "accel" to R.string.name_accel,
-    "accel_xyz" to R.string.graph_axis_xyz,
-    "accel_x" to R.string.name_accel,
-    "accel_y" to R.string.name_accel,
-    "accel_z" to R.string.name_accel,
-    "mag_xyz" to R.string.graph_axis_mag,
-    "mag_x" to R.string.graph_channel_mag,
-    "mag_y" to R.string.graph_channel_mag,
-    "mag_z" to R.string.graph_channel_mag,
-    "temp" to R.string.name_temp,
-    "altitude" to R.string.name_altitude,
-    "light" to R.string.name_light,
-    "proximity" to R.string.name_proximity,
-    "direction" to R.string.name_direction,
-    "pressure_hpa" to R.string.graph_channel_pressure,
-    "gps_ms" to R.string.graph_channel_gps
+/** 7 个单选指标胶囊，顺序与 extractGraphPoints 的 metric 序号一一对应 */
+private val GRAPH_METRIC_LABELS = listOf(
+    R.string.name_speed,
+    R.string.name_accel,
+    R.string.name_temp,
+    R.string.name_altitude,
+    R.string.name_light,
+    R.string.name_proximity,
+    R.string.name_direction
 )
-
-@Composable
-private fun graphChannelLabel(key: String): String {
-    val baseRes = when (key) {
-        "speed" -> R.string.name_speed
-        "accel", "accel_x", "accel_y", "accel_z", "accel_xyz" -> R.string.name_accel
-        "mag_x", "mag_y", "mag_z", "mag_xyz" -> R.string.graph_channel_mag
-        "temp" -> R.string.name_temp
-        "altitude" -> R.string.name_altitude
-        "light" -> R.string.name_light
-        "proximity" -> R.string.name_proximity
-        "direction" -> R.string.name_direction
-        "pressure_hpa" -> R.string.graph_channel_pressure
-        "gps_ms" -> R.string.graph_channel_gps
-        else -> R.string.graph_channels
-    }
-    val axis = when {
-        key.endsWith("_x") -> " X"
-        key.endsWith("_y") -> " Y"
-        key.endsWith("_z") -> " Z"
-        else -> ""
-    }
-    return stringResource(baseRes) + axis
-}
 
 private val FIRST_NUMBER = Regex("[+-]?\\d+(\\.\\d+)?")
 
-/** 从当前读数快照解析所有可用通道的数值；方向取真实方位角而非偏角 */
+/** 按第三节数据链解析 7 项读数：0=speed，1..4=complications[0..3].value，5=接近 raw cm，6=方向 raw 方位角 */
 private fun extractGraphPoints(nowMs: Long, r: StaticReadout): List<GraphPoint> {
     val out = mutableListOf<GraphPoint>()
-    fun add(metric: String, text: String?) {
+    fun add(metric: Int, text: String?) {
         if (text == null) return
         val m = FIRST_NUMBER.find(text) ?: return
         m.value.toFloatOrNull()?.let { out.add(GraphPoint(nowMs, metric, it)) }
     }
-    add("speed", r.speed.value)
-    r.complications.getOrNull(0)?.let { add("accel", it.value) }
-    r.complications.getOrNull(1)?.let { add("temp", it.value) }
-    r.complications.getOrNull(2)?.let { add("altitude", it.value) }
-    r.complications.getOrNull(3)?.let { add("light", it.value) }
-    r.complications.getOrNull(4)?.let { add("proximity", it.raw) }
+    add(0, r.speed.value)
+    r.complications.getOrNull(0)?.let { add(1, it.value) }
+    r.complications.getOrNull(1)?.let { add(2, it.value) }
+    r.complications.getOrNull(2)?.let { add(3, it.value) }
+    r.complications.getOrNull(3)?.let { add(4, it.value) }
+    r.complications.getOrNull(4)?.let { add(5, it.raw) }
     r.complications.getOrNull(5)?.let { item ->
+        if (item.value.startsWith("不支持") || item.value.startsWith("Not supported")) return@let
         val m = Regex("(?:方位角|azimuth)\\s*([+-]?\\d+(?:\\.\\d+)?)", RegexOption.IGNORE_CASE)
             .find(item.raw)
-        val az = m?.groupValues?.get(1)?.toFloatOrNull()
-        if (az != null) out.add(GraphPoint(nowMs, "direction", az))
-        else add("direction", item.unit)
+        val az = m?.groupValues?.get(1)?.toFloatOrNull() ?: r.compassAzimuth
+        out.add(GraphPoint(nowMs, 6, az))
     }
-    r.rawChannels.forEach { (k, v) -> out.add(GraphPoint(nowMs, k, v)) }
     return out
 }
 
-/** 单通道完整统计：当前 / 最小 / 最大 / 平均 / 标准差 / 积分 / 斜率 / 采样数 */
-private data class ChannelStats(
-    val count: Int,
-    val current: Float?,
-    val min: Float?,
-    val max: Float?,
-    val avg: Float?,
-    val std: Float?,
-    val integral: Float?,
-    val slope: Float?
-)
-
-private fun computeChannelStats(pts: List<GraphPoint>): ChannelStats {
-    if (pts.isEmpty()) return ChannelStats(0, null, null, null, null, null, null, null)
-    var minV = Float.MAX_VALUE
-    var maxV = -Float.MAX_VALUE
-    var sum = 0.0
-    for (p in pts) {
-        if (p.v < minV) minV = p.v
-        if (p.v > maxV) maxV = p.v
-        sum += p.v
-    }
-    val n = pts.size
-    val avg = sum / n
-    var sq = 0.0
-    for (p in pts) sq += (p.v - avg) * (p.v - avg)
-    val std = sqrt(sq / n).toFloat()
-    var integral = 0.0
-    for (i in 1 until n) {
-        val dt = (pts[i].t - pts[i - 1].t) / 1000.0
-        integral += (pts[i].v.toDouble() + pts[i - 1].v) * 0.5 * dt
-    }
-    // 一元线性回归斜率（单位/秒）
-    var slope: Float? = null
-    if (n >= 2) {
-        val t0 = pts[0].t
-        var st = 0.0; var sy = 0.0; var stt = 0.0; var sty = 0.0
-        for (p in pts) {
-            val t = (p.t - t0) / 1000.0
-            st += t; sy += p.v; stt += t * t; sty += t * p.v
-        }
-        val denom = n * stt - st * st
-        if (kotlin.math.abs(denom) > 1e-9) slope = ((n * sty - st * sy) / denom).toFloat()
-    }
-    return ChannelStats(n, pts.last().v, minV, maxV, avg.toFloat(), std, integral.toFloat(), slope)
+/** 曲线最新数值的单位，与主页单位口径一致 */
+private fun graphUnit(metric: Int, isMetric: Boolean): String = when (metric) {
+    0 -> if (isMetric) "km/h" else "m/s"
+    1 -> if (isMetric) "km/h/s" else "m/s²"
+    2 -> if (isMetric) "°C" else "°F"
+    3 -> if (isMetric) "m" else "ft"
+    4 -> "lx"
+    5 -> "cm"
+    else -> "°"
 }
 
-/** phyphox 式实验页：通道选择与叠加 / 实时曲线 / 完整统计 / 计时 / 记录与 CSV 导出 */
+/** 实时曲线页：7 个互斥单选胶囊 + 单条 primary 折线 + 最新数值/单位/采样点数 */
 @Composable
 private fun GraphScreen(
     history: List<GraphPoint>,
-    records: List<GraphPoint>,
-    marks: List<Long>,
-    recording: Boolean,
     isPaused: Boolean,
     elapsedMs: Long,
-    selectedChannel: String,
-    extraChannels: List<String>,
-    windowMs: Long,
-    panMs: Long,
-    onSelectChannel: (String) -> Unit,
-    onToggleChannel: (String) -> Unit,
-    onWindowMs: (Long) -> Unit,
-    onPanMs: (Long) -> Unit,
-    onResetStats: () -> Unit,
-    onResetExperiment: () -> Unit,
-    onToggleRecord: () -> Unit,
-    onAddMark: () -> Unit,
-    onClearRecords: () -> Unit,
-    onExportCsv: (String) -> Unit
+    selectedMetric: Int,
+    isMetric: Boolean,
+    onSelectMetric: (Int) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
     val sec = elapsedMs / 1000L
     val elapsedText = "%02d:%02d".format(sec / 60L, sec % 60L)
-    val noRecordText = stringResource(R.string.graph_no_record)
 
-    // 决定当前绘制的通道：组合轴模式优先，否则为已勾选的多通道
-    val activeChannels = when {
-        selectedChannel == "accel_xyz" -> listOf("accel_x", "accel_y", "accel_z")
-        selectedChannel == "mag_xyz" -> listOf("mag_x", "mag_y", "mag_z")
-        extraChannels.isNotEmpty() -> extraChannels.toList()
-        else -> listOf(selectedChannel)
-    }
+    // 严格按选中指标过滤，时间窗 60 秒；右上角与下方共用同一 count
+    val tEnd = System.currentTimeMillis()
+    val tMin = tEnd - GRAPH_WINDOW_MS
+    val points = history
+        .filter { it.metric == selectedMetric && it.t in tMin..tEnd }
+        .sortedBy { it.t }
+    val count = points.size
+    val latest = points.lastOrNull()?.v
 
     Column(Modifier.fillMaxWidth()) {
-        // 实验状态行：计时 + 实时/冻结 + 记录点数
         Row(verticalAlignment = Alignment.CenterVertically) {
             StaticText(
                 stringResource(R.string.graph_elapsed) + " " + elapsedText,
                 scheme.onSurface, 14.sp, tabular = true, maxLines = 1
             )
-            Spacer(Modifier.width(8.dp))
-            StaticText(
-                stringResource(if (isPaused) R.string.graph_frozen else R.string.graph_live),
-                if (isPaused) scheme.tertiary else scheme.primary, 11.sp, maxLines = 1
-            )
             Spacer(Modifier.weight(1f))
             StaticText(
-                stringResource(R.string.graph_recorded, records.size),
-                scheme.onSurfaceVariant, 11.sp, tabular = true, maxLines = 1
+                "$count " + stringResource(R.string.graph_samples),
+                scheme.onSurfaceVariant, 12.sp, tabular = true, maxLines = 1
             )
         }
         Spacer(Modifier.height(8.dp))
 
-        // 时间窗口选择
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            StaticText(stringResource(R.string.graph_window_label), scheme.onSurfaceVariant, 11.sp, maxLines = 1)
-            Spacer(Modifier.width(8.dp))
-            listOf(10_000L, 30_000L, 60_000L, 120_000L).forEach { w ->
-                val on = w == windowMs
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(if (on) scheme.primary.copy(alpha = 0.16f) else Color.Transparent)
-                        .border(1.dp, if (on) scheme.primary else scheme.outline.copy(alpha = 0.5f), CircleShape)
-                        .clickable(interactionSource = null, indication = null) { onWindowMs(w) }
-                        .padding(horizontal = 10.dp, vertical = 3.dp)
-                ) {
-                    StaticText(
-                        "${w / 1000L} ${stringResource(R.string.graph_units_s)}",
-                        if (on) scheme.primary else scheme.onSurfaceVariant, 11.sp, maxLines = 1
-                    )
-                }
-                Spacer(Modifier.width(6.dp))
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-
-        // 通道胶囊（横向滚动，点击单选组合轴 / 再点叠加多通道）
+        // 7 个单选胶囊：只有当前项高亮，点击立即切换单指标
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-            GRAPH_CHANNELS.forEachIndexed { idx, (key, _) ->
-                val selected = key == selectedChannel || key in extraChannels
+            GRAPH_METRIC_LABELS.forEachIndexed { idx, labelRes ->
+                val active = idx == selectedMetric
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(if (selected) scheme.primary.copy(alpha = 0.16f) else Color.Transparent)
-                        .border(1.dp, if (selected) scheme.primary else scheme.outline.copy(alpha = 0.5f), CircleShape)
-                        .clickable(interactionSource = null, indication = null) {
-                            if (key == "accel_xyz" || key == "mag_xyz") onSelectChannel(key)
-                            else onToggleChannel(key)
-                        }
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                        .background(if (active) scheme.primary.copy(alpha = 0.16f) else Color.Transparent)
+                        .border(
+                            1.dp,
+                            if (active) scheme.primary else scheme.outline.copy(alpha = 0.5f),
+                            CircleShape
+                        )
+                        .clickable(interactionSource = null, indication = null) { onSelectMetric(idx) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     StaticText(
-                        graphChannelLabel(key),
-                        if (selected) scheme.primary else scheme.onSurfaceVariant,
-                        11.sp, maxLines = 1
+                        stringResource(labelRes),
+                        if (active) scheme.primary else scheme.onSurfaceVariant,
+                        12.sp, maxLines = 1
                     )
                 }
-                if (idx < GRAPH_CHANNELS.lastIndex) Spacer(Modifier.width(6.dp))
+                if (idx < GRAPH_METRIC_LABELS.lastIndex) Spacer(Modifier.width(8.dp))
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
 
-        // 主曲线画布：Double 精度时间轴，支持暂停后水平拖动平移
+        // 300dp 图表：5×5 网格 + 单条 primary 折线 + Y 轴按当前指标自适应
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(260.dp)
+                .height(300.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .background(scheme.surfaceContainer)
-                .pointerInput(Unit) {
-                    detectHorizontalDragGestures { change, dragAmount ->
-                        change.consume()
-                        onPanMs((panMs - dragAmount.toLong() * 120L).coerceIn(0L, 180_000L))
-                    }
-                }
         ) {
-            GraphCanvas(
-                modifier = Modifier.matchParentSize(),
-                points = history,
-                channels = activeChannels,
-                marks = marks,
-                windowMs = windowMs,
-                panMs = panMs,
-                scheme = scheme
-            )
-            if (history.none { it.metric in activeChannels }) {
+            GraphCanvas(Modifier.matchParentSize(), points, scheme)
+            if (points.isEmpty()) {
                 StaticText(
                     stringResource(R.string.graph_hint_empty),
                     scheme.onSurfaceVariant, 13.sp,
@@ -1957,104 +1776,57 @@ private fun GraphScreen(
                 )
             }
         }
+        Spacer(Modifier.height(12.dp))
+
+        // 最新数值 34sp 窄体等宽 + 单位 + 窗口与采样点数
+        Row(verticalAlignment = Alignment.Bottom) {
+            StaticText(
+                fmtGraph(latest),
+                scheme.onSurface, 34.sp, tabular = true, maxLines = 1,
+                modifier = Modifier.graphicsLayer { scaleX = 0.88f }
+            )
+            Spacer(Modifier.width(6.dp))
+            StaticText(
+                graphUnit(selectedMetric, isMetric),
+                scheme.onSurfaceVariant, 14.sp, maxLines = 1,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+        }
         Spacer(Modifier.height(4.dp))
         StaticText(
-            stringResource(R.string.graph_pan_hint),
-            scheme.onSurfaceVariant, 10.sp, maxLines = 1
+            stringResource(R.string.graph_window) + " · " + count + " " + stringResource(R.string.graph_samples),
+            scheme.onSurfaceVariant, 12.sp, tabular = true, maxLines = 1
         )
-        Spacer(Modifier.height(10.dp))
-
-        // 每通道独立统计（会话累计，重置前不随 60 秒窗口消失）
-        activeChannels.forEach { ch ->
-            val st = computeChannelStats(history.filter { it.metric == ch })
-            StaticText(graphChannelLabel(ch), scheme.primary, 12.sp, FontWeight.Medium, maxLines = 1)
-            Spacer(Modifier.height(2.dp))
-            StaticText(
-                buildString {
-                    append(stringResource(R.string.graph_stat_current)).append(' ').append(fmtGraph(st.current))
-                    append("   ").append(stringResource(R.string.graph_stat_min)).append(' ').append(fmtGraph(st.min))
-                    append("   ").append(stringResource(R.string.graph_stat_max)).append(' ').append(fmtGraph(st.max))
-                    append('\n').append(stringResource(R.string.graph_stat_avg)).append(' ').append(fmtGraph(st.avg))
-                    append("   ").append(stringResource(R.string.graph_stat_std)).append(' ').append(fmtGraph(st.std))
-                    append("   ").append(stringResource(R.string.graph_stat_count)).append(' ').append(st.count)
-                    append('\n').append(stringResource(R.string.graph_stat_integral)).append(' ').append(fmtGraph(st.integral))
-                    append("   ").append(stringResource(R.string.graph_stat_slope)).append(' ').append(fmtGraph(st.slope))
-                },
-                scheme.onSurface, 12.sp, tabular = true
-            )
-            Spacer(Modifier.height(8.dp))
-        }
-
-        // 实验操作行
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-            SmallAction(stringResource(R.string.graph_reset_stats), onResetStats)
-            Spacer(Modifier.width(6.dp))
-            SmallAction(stringResource(R.string.graph_reset_all), onResetExperiment)
-            Spacer(Modifier.width(6.dp))
-            SmallAction(stringResource(if (recording) R.string.graph_record_stop else R.string.graph_record_start), onToggleRecord)
-            Spacer(Modifier.width(6.dp))
-            SmallAction(stringResource(R.string.graph_mark), onAddMark)
-            Spacer(Modifier.width(6.dp))
-            SmallAction(stringResource(R.string.graph_export_csv), {
-                val csv = buildString {
-                    append("timestamp_ms,channel,value\n")
-                    if (records.isEmpty()) {
-                        append("# ").append(noRecordText).append('\n')
-                    } else {
-                        val base = records.firstOrNull { it.metric != "mark" }?.t ?: records.first().t
-                        records.forEach { append("${it.t - base},${it.metric},${it.v}\n") }
-                    }
-                }
-                onExportCsv(csv)
-            })
-            Spacer(Modifier.width(6.dp))
-            SmallAction(stringResource(R.string.graph_clear_records), onClearRecords)
-        }
     }
 }
 
 private fun fmtGraph(v: Float?): String =
     if (v == null) "--" else String.format(java.util.Locale.US, "%.2f", v)
 
-@Composable
-private fun SmallAction(label: String, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        shape = CircleShape,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp)
-    ) {
-        StaticText(label, MaterialTheme.colorScheme.onPrimary, 12.sp, maxLines = 1)
-    }
-}
-
 /**
- * 60 秒滚动曲线：全部时间运算使用 Long / Double，避免 Float 在 epoch 毫秒下精度塌缩。
- * 单色网格 + 最多 3 条 M3 颜色角色折线 + 标记竖线，无渐变发光、无动画。
+ * 单指标曲线：时间运算全程 Long / Double，避免 epoch 毫秒转 Float 精度塌缩。
+ * Y 轴只按当前指标 min/max 加 12% padding 铺开，无渐变发光、无动画。
  */
 @Composable
 private fun GraphCanvas(
     modifier: Modifier,
     points: List<GraphPoint>,
-    channels: List<String>,
-    marks: List<Long>,
-    windowMs: Long,
-    panMs: Long,
     scheme: ColorScheme
 ) {
     Canvas(modifier) {
-        val tEnd = System.currentTimeMillis() - panMs
-        val tStart = tEnd - windowMs
-        val visible = points.filter { it.t in tStart..tEnd && it.metric in channels }
-        val ys = visible.map { it.v }
+        val now = System.currentTimeMillis()
+        val tMin = now - GRAPH_WINDOW_MS
+        val ys = points.map { it.v }
         var yMin = ys.minOrNull() ?: 0f
         var yMax = ys.maxOrNull() ?: 1f
         if (yMax - yMin < 1e-3f) { yMin -= 1f; yMax += 1f }
         val pad = (yMax - yMin) * 0.12f
-        yMin -= pad; yMax += pad
+        yMin -= pad
+        yMax += pad
         val ySpan = (yMax - yMin).toDouble()
 
         fun px(t: Long): Float =
-            (((t - tStart).toDouble() / windowMs.toDouble()).coerceIn(0.0, 1.0)).toFloat() * size.width
+            (((t - tMin).toDouble() / GRAPH_WINDOW_MS.toDouble()).coerceIn(0.0, 1.0)).toFloat() * size.width
         fun py(v: Float): Float =
             size.height - (((v.toDouble() - yMin.toDouble()) / ySpan).coerceIn(0.0, 1.0)).toFloat() * size.height
 
@@ -2065,28 +1837,18 @@ private fun GraphCanvas(
             val xx = size.width * i / 4f
             drawLine(grid, Offset(xx, 0f), Offset(xx, size.height), strokeWidth = 1.dp.toPx())
         }
-        val markColor = scheme.tertiary.copy(alpha = 0.7f)
-        for (m in marks) {
-            if (m in tStart..tEnd) {
-                val x = px(m)
-                drawLine(markColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1.5.dp.toPx())
+        if (points.size >= 2) {
+            val path = Path()
+            points.forEachIndexed { i, p ->
+                val x = px(p.t)
+                val y = py(p.v)
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
-        }
-        val lineColors = listOf(scheme.primary, scheme.secondary, scheme.tertiary)
-        channels.take(3).forEachIndexed { ci, ch ->
-            val pts = points.filter { it.metric == ch && it.t in tStart..tEnd }.sortedBy { it.t }
-            if (pts.size >= 2) {
-                val path = Path()
-                pts.forEachIndexed { i, p ->
-                    val x = px(p.t); val y = py(p.v)
-                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                }
-                drawPath(
-                    path,
-                    color = lineColors[ci % lineColors.size],
-                    style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
-                )
-            }
+            drawPath(
+                path,
+                color = scheme.primary,
+                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+            )
         }
     }
 }
